@@ -185,6 +185,8 @@ body.atvp-ui .full-episode,
 body.atvp-ui .full-review,
 body.atvp-ui .tag-count,
 body.atvp-ui .selector { border-radius: .6em; }
+/* Focus on dense lists is a clear outline, never a white fill: nested badges
+   and text keep their native contrast. */
 body.atvp-ui .torrent-item.focus,
 body.atvp-ui .online-prestige.focus,
 body.atvp-ui .full-review.focus,
@@ -192,7 +194,14 @@ body.atvp-ui .tag-count.focus,
 body.atvp-ui .full-descr__text.focus,
 body.atvp-ui .items-line__more.focus,
 body.atvp-ui .simple-keyboard-button.focus,
-body.atvp-ui .keyboard-key.focus { color: #111318 !important; background: var(--atvp-primary) !important; }
+body.atvp-ui .keyboard-key.focus {
+    color: #fff !important;
+    background: rgba(255,255,255,.06) !important;
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+body.atvp-ui .torrent-item.focus *,
+body.atvp-ui .online-prestige.focus * { color: inherit; }
 body.atvp-ui .full-person.focus:after,
 body.atvp-ui .full-episode.focus:after { border-width: 2px !important; border-radius: .9em !important; }
 body.atvp-ui .full-descr__text { line-height: 1.55; color: #d5d8e1; max-width: 46em; }
