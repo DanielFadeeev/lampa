@@ -102,3 +102,13 @@ Removed overlapping native/theme focus scales and entry keyframes. Detail action
 Recomposed the home screen around a larger, bottom-aligned cinematic hero and a compact poster rail. Reduced the native header, icons and title so navigation occupies less of the television. Kept the native posters, controllers and detail actions.
 
 Added direct native/jQuery/`$` focus compatibility and a coalesced, one-shot DPAD fallback for custom controllers. A recreated hero always repopulates its text. All owned card handlers are released when leaving the home screen or destroying the plugin; no polling or catalogue-wide class observer was added.
+
+## 1.3.0 — Compatibility, lazy rows and richer hero
+
+- CSS: every 4/8-digit hex colour replaced by `rgba()` for older TV WebViews; the `mask-image` backdrop vignette is replaced by a static gradient layer between backdrop and content (no mask compositing, no seams). Dead `.head__time-*` rules removed.
+- Hero artwork: `w1280` above 1280px width, `w780` below; a card without `backdrop_path` no longer re-requests its poster. The progressive poster copy now uses `object-fit: cover` cropping for portrait, square and 16:9 sources, and its canvas is hidden (`visibility: hidden`) once the backdrop is shown, including cache hits.
+- Lazy rows: cards appended to existing rows while scrolling right are bound at once through row-scoped `childList` observers plus the native `line` event; no catalogue-wide `subtree` observer.
+- Lifecycle: `atvp-full` is cleared whenever the active screen is not that `full` root; resume after `visibilitychange`/detail page re-synchronises the stage, focus and artwork.
+- Hero UI: eyebrow shows the current shelf title; meta line has a gold-star rating pill, year, Movie/Series and up to two genres (from already loaded card data); gradient vignette and text shadow for legibility.
+- Design system: unified focus states for torrent/online lists, persons, episodes, reviews, tags and keyboard; rounded corners aligned.
+- Tests: `tests/contracts.cjs` (static contracts) and `tests/runtime.cjs` (jsdom behaviour) added next to `tests/noshots-compat.cjs`. No headless-browser visual run was performed for this release.

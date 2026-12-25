@@ -1,0 +1,32 @@
+'use strict';
+// Static contracts for the built bundle and its sources.
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
+const root = path.join(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const bundle = read('apple.js'), css = read('src/theme.css'), runtime = read('src/runtime.js');
+
+new vm.Script(bundle, { filename: 'apple.js' });                       // valid syntax
+const embedded = JSON.parse(bundle.match(/var css = (".*");\n/)[1]);   // CSS embedded in the bundle
+assert.equal(embedded, css.replace(/\r\n/g, '\n').trim(), 'apple.js embeds the current theme.css (run node scripts/build.cjs)');
+for (const [name, text] of [['css', embedded], ['runtime', runtime]]) {
+    assert.ok(!/#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{4}\b/.test(text.replace(/\/\*[\s\S]*?\*\//g, '')), name + ': no 4/8-digit hex colours');
+}
+assert.ok(!/mask-image|mask-composite/.test(embedded), 'no mask-image/mask-composite');
+assert.ok(!/backdrop-filter\s*:\s*(?!none)\S/.test(embedded), 'backdrop-filter only ever disabled');
+assert.ok(!/filter\s*:\s*[^;]*blur\(/.test(embedded), 'no blur filters');
+assert.ok(!/transition[^;{}]*box-shadow/.test(embedded), 'no box-shadow transitions');
+assert.ok(!/animation[^;{}]*box-shadow/.test(embedded), 'no box-shadow animations');
+assert.ok(!/will-change\s*:\s*(?!auto)\S/.test(embedded), 'no persistent will-change');
+assert.ok(!/head__time-(?:now|date|week)/.test(embedded), 'no dead clock css');
+assert.ok(!/\.atvp-hero__eyebrow\s*\{[^}]*display:\s*none/.test(embedded), 'eyebrow is alive');
+assert.ok(!/Storage\s*\.\s*(?:set|add|remove|cache)\s*\(/.test(runtime), 'no Lampa.Storage writes');
+assert.ok(!/localStorage|sessionStorage/.test(runtime), 'no browser storage');
+assert.ok(!/setInterval\s*\(/.test(runtime), 'no setInterval polling');
+const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
+assert.equal(subtrees.length, 2, 'only the single focused card and the bounded bootstrap use subtree');
+assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
+assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
+assert.match(runtime, /VERSION = '1\.3\.0'/);
+assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
+assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
+console.log('PASS contracts');

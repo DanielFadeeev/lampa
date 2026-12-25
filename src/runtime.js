@@ -1,16 +1,19 @@
 /*
- * Apple TV+ presentation for Lampa 1.2.6 — Android TV / low-paint edition.
+ * Apple TV+ presentation for Lampa 1.3.0 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
- * templates/full/start_new.js and components/full.js (audited 2026-11-07).
+ * templates/full/start_new.js, templates/items/line.js,
+ * interaction/items/line/module/items.js and components/full.js
+ * (re-audited 2026-12-24 against the upstream web build).
  * Rollback: disable this plugin and restart Lampa, or call its destroy() method.
  */
 (function () {
     'use strict';
 
-    var VERSION = '1.2.6';
+    var VERSION = '1.3.0';
     var STYLE_ID = 'apple-tv-plus-ui-style';
+    var POSTER_RETIRE_MS = 280;
     var previous = window.__apple_tv_plus_ui;
     if (previous && !previous.destroyed) {
         if (previous.version === VERSION) return;
@@ -28,17 +31,26 @@
         root: null, fullRoot: null, hero: null, scroll: null, refs: null, homeActive: false,
         currentCard: null, pendingCard: null, observedCard: null, heroSignature: '',
         imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null, posterCard: null, posterURL: '',
-        imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0,
-        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0,
+        imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
+        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, posterTimer: 0, rowTimer: 0,
         frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
-        homeObserverRoot: null, homeObserverMode: '',
+        homeObserverRoot: null, homeObserverMode: '', rowBodies: new WeakSet(), rowCount: 0,
         homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: new WeakSet(),
-        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, posterCopies: 0 }
+        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, posterCopies: 0, rowSyncs: 0, lateCards: 0 }
     };
     window.__apple_tv_plus_ui = state;
 
     var css = /* ATVP_THEME_CSS */ "";
+
+    var WORDS = {
+        ru: { movie: 'Фильм', tv: 'Сериал' },
+        uk: { movie: 'Фільм', tv: 'Серіал' },
+        be: { movie: 'Фільм', tv: 'Серыял' },
+        en: { movie: 'Movie', tv: 'Series' }
+    };
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var STAR_PATH = 'M12 2.6l2.83 6.08 6.67.78-4.93 4.56 1.31 6.58L12 17.3l-5.88 3.3 1.31-6.58L2.5 9.46l6.67-.78z';
 
     function element(value) {
         return value && (value.nodeType === 1 ? value : value[0] && value[0].nodeType === 1 ? value[0] : null);
@@ -53,9 +65,16 @@
         return node;
     }
     function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+    function clean(text) { return String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
     function jquery() {
         var jq = window.jQuery || window.$;
         return typeof jq === 'function' && jq.fn && jq.fn.on ? jq : null;
+    }
+    function words() {
+        var code = 'ru';
+        // Read-only lookup of the interface language; this plugin never writes Storage.
+        try { code = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('language', 'ru')) || 'ru'); } catch (ignore) { /* default */ }
+        return WORDS[code] || WORDS.ru;
     }
     function activeActivity() {
         try {
@@ -95,10 +114,11 @@
         state.boundCards = [];
         state.boundCardSet = new WeakSet();
         cancelPaint(state.keyTimer);
-        state.keyTimer = 0;
+        cancelPaint(state.rowTimer);
+        state.keyTimer = state.rowTimer = 0;
     }
     function bindCardEvents(card) {
-        if (!card || state.boundCardSet.has(card)) return;
+        if (!card || state.boundCardSet.has(card)) return false;
         var jq = jquery();
         card.addEventListener('hover:focus', focusEvent);
         card.addEventListener('hover:hover', focusEvent);
@@ -107,6 +127,15 @@
         if (jq) jq(card).on('hover:focus.atvp-card hover:hover.atvp-card', focusEvent);
         state.boundCards.push({ card: card, jquery: jq });
         state.boundCardSet.add(card);
+        return true;
+    }
+    function bindCardsIn(node) {
+        var count = 0;
+        if (!node || node.nodeType !== 1) return 0;
+        if (node.classList.contains('card')) return bindCardEvents(node) ? 1 : 0;
+        var cards = node.querySelectorAll ? node.querySelectorAll('.card') : [];
+        for (var i = 0; i < cards.length; i++) if (bindCardEvents(cards[i])) count++;
+        return count;
     }
     function cancelRefresh() {
         window.clearTimeout(state.refreshTimer);
@@ -121,6 +150,45 @@
             state.requestedImage.removeAttribute('src');
         }
         state.requestedImage = null;
+        // The pending URL never reached the screen; keep the bookkeeping equal
+        // to what is actually displayed so a later focus requests it again.
+        state.imageURL = state.loadedImageURL;
+        state.imageSettled = false;
+    }
+    function cancelPosterRetire() {
+        window.clearTimeout(state.posterTimer);
+        state.posterTimer = 0;
+    }
+    function hidePoster() {
+        cancelPosterRetire();
+        if (!state.refs) return;
+        state.refs.poster.classList.remove('atvp-image-visible');
+        state.refs.poster.style.visibility = 'hidden';
+    }
+    // The poster copy stays opaque under the fading backdrop and leaves the
+    // compositor once the backdrop is fully visible (one timer, never a loop).
+    function retirePoster(immediate) {
+        cancelPosterRetire();
+        if (!state.refs) return;
+        if (immediate || state.refs.poster.style.visibility === 'hidden') { hidePoster(); return; }
+        state.posterTimer = window.setTimeout(function () {
+            state.posterTimer = 0;
+            hidePoster();
+        }, POSTER_RETIRE_MS);
+    }
+    function showSlot(slot) {
+        var image = state.refs.images[slot];
+        var alreadyShown = image.style.visibility === 'visible' && image.classList.contains('atvp-image-visible');
+        state.refs.images[1 - slot].classList.remove('atvp-image-visible');
+        image.style.visibility = 'visible';
+        image.classList.add('atvp-image-visible');
+        retirePoster(alreadyShown);
+    }
+    function hideSlots() {
+        state.refs.images.forEach(function (image) {
+            image.classList.remove('atvp-image-visible');
+            image.style.visibility = 'hidden';
+        });
     }
     function disconnectCard() {
         if (state.cardObserver) state.cardObserver.disconnect();
@@ -143,16 +211,24 @@
         }
         card.addEventListener('load', focusedCardChange, true);
     }
-    function detachHome() {
-        clearFocus();
-        clearCardEvents();
-        cancelImage();
-        disconnectCard();
+    function disconnectHome() {
+        cancelPaint(state.rowTimer);
+        state.rowTimer = 0;
         window.clearTimeout(state.homeBootstrapTimer);
         state.homeBootstrapTimer = 0;
         if (state.homeObserver) state.homeObserver.disconnect();
         state.homeObserverRoot = null;
         state.homeObserverMode = '';
+        state.rowBodies = new WeakSet();
+        state.rowCount = 0;
+    }
+    function detachHome() {
+        clearFocus();
+        clearCardEvents();
+        cancelImage();
+        cancelPosterRetire();
+        disconnectCard();
+        disconnectHome();
         if (state.root) state.root.classList.remove('atvp-home');
         if (state.scroll) state.scroll.classList.remove('atvp-main-scroll');
         if (state.refs) state.refs.images.forEach(function (image) {
@@ -178,9 +254,13 @@
         clearCardEvents();
         cancelImage();
         disconnectCard();
-        if (state.homeObserver) state.homeObserver.disconnect();
-        state.homeObserverRoot = null;
-        state.homeObserverMode = '';
+        disconnectHome();
+        // Finish a pending poster hand-off now: no timer survives the slide.
+        if (state.refs && state.loadedImageURL && state.loadedImageURL === state.imageURL &&
+            state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
+        else cancelPosterRetire();
+        // The next activation must re-evaluate the selected card from scratch.
+        state.currentCard = null;
     }
     function createHero(root, scroll) {
         var hero = make('section', 'atvp-hero');
@@ -198,21 +278,40 @@
             image.alt = '';
             image.draggable = false;
             image.decoding = 'async';
+            image.style.visibility = 'hidden';
             hero.appendChild(image);
         });
+        hero.appendChild(make('div', 'atvp-hero__shade'));
         var content = make('div', 'atvp-hero__content');
-        content.appendChild(make('div', 'atvp-hero__eyebrow', 'Сейчас в фокусе'));
+        var eyebrow = make('div', 'atvp-hero__eyebrow');
         var title = make('div', 'atvp-hero__title');
         var meta = make('div', 'atvp-hero__meta');
+        var rating = make('span', 'atvp-hero__rating');
+        var star = document.createElementNS(SVG_NS, 'svg');
+        star.setAttribute('viewBox', '0 0 24 24');
+        star.setAttribute('aria-hidden', 'true');
+        var path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', STAR_PATH);
+        path.setAttribute('fill', 'currentColor');
+        star.appendChild(path);
+        var ratingValue = make('span', 'atvp-hero__rating-value');
+        rating.appendChild(star);
+        rating.appendChild(ratingValue);
+        var facts = make('span', 'atvp-hero__facts');
+        meta.appendChild(rating);
+        meta.appendChild(facts);
         var overview = make('div', 'atvp-hero__overview');
-        [title, meta, overview].forEach(function (node) { content.appendChild(node); });
+        [eyebrow, title, meta, overview].forEach(function (node) { content.appendChild(node); });
         hero.appendChild(content);
         root.appendChild(hero);
         root.classList.add('atvp-home');
         scroll.classList.add('atvp-main-scroll');
         state.scroll = scroll;
         state.hero = hero;
-        state.refs = { images: images, poster: poster, title: title, meta: meta, overview: overview };
+        state.refs = {
+            images: images, poster: poster, eyebrow: eyebrow, title: title, meta: meta,
+            rating: rating, ratingValue: ratingValue, facts: facts, overview: overview
+        };
         // A new DOM must be populated even when the previously selected title
         // has the same metadata signature after returning from a detail page.
         state.heroSignature = '';
@@ -223,78 +322,96 @@
         var jq = jquery();
         return jq ? jq(card).data('card') || {} : {};
     }
-    function artwork(data, card) {
+    function heroSize() {
+        // 1080p/4K televisions get a sharp backdrop. It is also the size the
+        // native Lampa background requests, so the browser cache shares it.
+        return (window.innerWidth || 0) > 1280 ? 'w1280' : 'w780';
+    }
+    function artwork(data) {
         var url = '';
+        var size = heroSize();
         try {
-            if (data.backdrop_path && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, 'w780');
+            if (data.backdrop_path && window.Lampa && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, size);
             else if (data.background_image) url = data.background_image;
-            else if (Lampa.Utils && Lampa.Utils.cardImgBackground) url = Lampa.Utils.cardImgBackground(data);
-        } catch (ignore) { /* Reuse an already-loaded native poster below. */ }
-        if (url) return String(url).replace(/\/t\/p\/(?:original|w\d+)\//, '/t/p/w780/');
+        } catch (ignore) { url = ''; }
+        // Without a real backdrop the decoded native poster is the artwork:
+        // never request the same poster again under another size.
+        return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\//, '/t/p/' + size + '/') : '';
+    }
+    function posterSource(card) {
         var image = card.querySelector('.card__img');
-        url = image && (image.currentSrc || (image.getAttribute('src') && image.src));
-        return url && !/img_(?:load|broken)\./.test(url) ? url : '';
+        var url = image && (image.currentSrc || (image.getAttribute('src') && image.src));
+        var valid = image && image.complete && image.naturalWidth >= 64 && image.naturalHeight >= 64 &&
+            url && !/^(?:data:)|img_(?:load|broken)|placeholder|transparent|\.svg(?:[?#]|$)/i.test(url);
+        return valid ? { image: image, url: url } : null;
     }
     function showNativePoster(card) {
         var canvas = state.refs.poster;
-        var image = card.querySelector('.card__img');
-        var url = image && (image.currentSrc || (image.getAttribute('src') && image.src));
-        var valid = image && image.complete && image.naturalWidth >= 64 && image.naturalHeight > image.naturalWidth * 1.1 &&
-            url && !/^(?:data:)|img_(?:load|broken)|placeholder|transparent|\.svg(?:[?#]|$)/i.test(url);
-        if (!valid) {
+        var source = posterSource(card);
+        cancelPosterRetire();
+        if (!source) {
             canvas.classList.remove('atvp-image-visible');
             canvas.style.visibility = 'hidden';
             state.posterCard = null;
             state.posterURL = '';
-            return;
+            return false;
         }
-        if (state.posterCard !== card || state.posterURL !== url) {
+        if (state.posterCard !== card || state.posterURL !== source.url) {
             canvas.classList.remove('atvp-image-visible');
             canvas.style.visibility = 'hidden';
             try {
                 var context = canvas.getContext('2d');
-                if (!context) return;
-                var cropHeight = image.naturalWidth * canvas.height / canvas.width;
-                var cropTop = Math.max(0, (image.naturalHeight - cropHeight) * .32);
-                context.drawImage(image, 0, cropTop, image.naturalWidth, cropHeight, 0, 0, canvas.width, canvas.height);
+                if (!context) return false;
+                var image = source.image;
+                var iw = image.naturalWidth, ih = image.naturalHeight;
+                // object-fit: cover for any source proportion (portrait poster,
+                // square artwork or a 16:9 wide card) without distortion.
+                var scale = Math.max(canvas.width / iw, canvas.height / ih);
+                var sw = Math.min(iw, canvas.width / scale);
+                var sh = Math.min(ih, canvas.height / scale);
+                var sx = (iw - sw) / 2;
+                // Portrait key art keeps faces/titles from its upper third.
+                var sy = (ih - sh) * (ih > iw * 1.1 ? 0.3 : 0.5);
+                context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
                 state.posterCard = card;
-                state.posterURL = url;
+                state.posterURL = source.url;
                 state.stats.posterCopies++;
             } catch (ignore) {
                 canvas.classList.remove('atvp-image-visible');
                 canvas.style.visibility = 'hidden';
                 state.posterCard = null;
                 state.posterURL = '';
-                return;
+                return false;
             }
         }
         canvas.style.visibility = 'visible';
         canvas.classList.add('atvp-image-visible');
+        return true;
     }
     function updateImage(card) {
         state.imageTimer = 0;
         if (state.destroyed || !state.homeActive || !state.hero || card !== state.currentCard || !state.root.contains(card) || document.hidden) return;
-        var url = artwork(cardData(card), card);
-        if (url === state.loadedImageURL) {
+        var url = artwork(cardData(card));
+        if (url && url === state.loadedImageURL) {
             cancelImage();
             state.imageURL = url;
-            if (url) {
-                state.refs.images[state.imageSlot].style.visibility = 'visible';
-                state.refs.images[state.imageSlot].classList.add('atvp-image-visible');
-                state.refs.poster.classList.remove('atvp-image-visible');
-            }
+            state.imageSettled = true;
+            showSlot(state.imageSlot);
             return;
         }
         if (state.requestedImage && url === state.imageURL) return;
         if (!url) {
             cancelImage();
             state.imageURL = '';
-            state.refs.images.forEach(function (image) { image.classList.remove('atvp-image-visible'); });
+            state.imageSettled = true;
+            hideSlots();
+            // The poster copy is the stage; refresh it in case it decoded late.
+            showNativePoster(card);
             return;
         }
         // A failed request can be retried on a later focus/load/activity event,
         // but never starts an autonomous retry or polling loop.
-        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) return;
+        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) { state.imageSettled = true; return; }
         cancelImage();
         state.imageURL = url;
         var nextSlot = 1 - state.imageSlot;
@@ -304,16 +421,14 @@
         image.classList.remove('atvp-image-visible');
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
-            state.refs.images[state.imageSlot].classList.remove('atvp-image-visible');
-            image.style.visibility = 'visible';
-            image.classList.add('atvp-image-visible');
-            state.refs.poster.classList.remove('atvp-image-visible');
+            image.onload = image.onerror = null;
+            state.requestedImage = null;
             state.imageSlot = nextSlot;
             state.loadedImageURL = url;
             state.failedImageURL = '';
             state.imageRetryAfter = 0;
-            state.requestedImage = null;
-            image.onload = image.onerror = null;
+            state.imageSettled = true;
+            showSlot(nextSlot);
         };
         image.onerror = function () {
             if (state.destroyed || state.imageRequestID !== requestID) return;
@@ -321,51 +436,78 @@
             image.onload = image.onerror = null;
             state.requestedImage = null;
             state.imageURL = '';
+            state.imageSettled = true;
             state.failedImageURL = url;
             state.imageRetryAfter = Date.now() + 2500;
         };
         state.stats.imageRequests++;
         image.src = url;
     }
+    function isSeries(data, card) {
+        if (data.media_type === 'tv' || data.method === 'tv' || data.type === 'tv') return true;
+        if (data.media_type === 'movie' || data.method === 'movie') return false;
+        if (card.classList.contains('card--tv')) return true;
+        return !!(data.original_name || data.first_air_date || data.number_of_seasons);
+    }
+    function genreNames(data, series) {
+        var names = [];
+        try {
+            if (Object.prototype.toString.call(data.genres) === '[object Array]') {
+                data.genres.forEach(function (genre) {
+                    var name = typeof genre === 'object' && genre ? genre.name || genre.title : genre;
+                    if (name && typeof name === 'string') names.push(name);
+                });
+            } else if (Object.prototype.toString.call(data.genre_ids) === '[object Array]' && data.genre_ids.length) {
+                var tmdb = window.Lampa && Lampa.Api && Lampa.Api.sources && Lampa.Api.sources.tmdb;
+                if (tmdb && typeof tmdb.getGenresNameFromIds === 'function') names = tmdb.getGenresNameFromIds(series ? 'tv' : 'movie', data.genre_ids) || [];
+            }
+        } catch (ignore) { names = []; }
+        return names.map(clean).filter(Boolean).slice(0, 2);
+    }
+    function shelfTitle(card) {
+        var line = closest(card, '.items-line');
+        var title = line && line.querySelector('.items-line__title');
+        return title ? clean(title.textContent).slice(0, 60) : '';
+    }
     function updateHero(card) {
         state.focusTimer = 0;
         state.pendingCard = null;
         if (state.destroyed || !state.homeActive || document.hidden || !state.hero || !card || !state.root.contains(card)) return;
         var data = cardData(card);
-        var titleNode = card.querySelector('.card__title');
-        var title = data.title || data.name || (titleNode && titleNode.textContent) || '';
+        var titleNode = card.querySelector('.card__title') || card.querySelector('.card__promo-title');
+        var title = clean(data.title || data.name || (titleNode && titleNode.textContent) || '');
+        if (state.currentCard !== card) state.imageSettled = false;
         state.currentCard = card;
         observeCard(card);
         // The current film's native poster fills the stage immediately while
         // its correct backdrop loads; another film's pixels never linger.
-        var desiredArtwork = artwork(data, card);
+        var desiredArtwork = artwork(data);
         if (!desiredArtwork || desiredArtwork !== state.loadedImageURL) {
-            state.refs.images.forEach(function (image) {
-                image.classList.remove('atvp-image-visible');
-                image.style.visibility = 'hidden';
-            });
+            hideSlots();
             showNativePoster(card);
-        } else {
-            state.refs.images[state.imageSlot].style.visibility = 'visible';
-            state.refs.images[state.imageSlot].classList.add('atvp-image-visible');
-            state.refs.poster.classList.remove('atvp-image-visible');
-            state.refs.poster.style.visibility = 'hidden';
-        }
-        var date = String(data.release_date || data.first_air_date || '');
-        var meta = [];
-        if (/^\d{4}/.test(date)) meta.push(date.slice(0, 4));
+        } else showSlot(state.imageSlot);
+        var series = isSeries(data, card);
+        var date = String(data.release_date || data.first_air_date || data.year || '');
+        var facts = [];
+        if (/^\d{4}/.test(date)) facts.push(date.slice(0, 4));
+        facts.push(series ? words().tv : words().movie);
+        var genres = genreNames(data, series);
+        if (genres.length) facts.push(genres.join(', '));
+        var factsText = facts.join('  ·  ');
         var rating = Number(data.vote_average || 0);
-        if (rating > 0 && isFinite(rating)) meta.push('Рейтинг ' + rating.toFixed(1));
-        if (data.original_name || data.first_air_date || data.media_type === 'tv') meta.push('Сериал');
-        else if (data.release_date || data.media_type === 'movie') meta.push('Фильм');
-        var metaText = meta.join('  ·  ');
-        var overview = String(data.overview || data.description || '').replace(/<[^>]*>/g, '').slice(0, 360);
-        var signature = [title, metaText, overview].join('\u0000');
+        var ratingText = rating > 0 && isFinite(rating) ? rating.toFixed(1) : '';
+        var overview = clean(data.overview || data.description || '');
+        if (overview.length > 300) overview = overview.slice(0, 300).replace(/\s+\S*$/, '') + '…';
+        var shelf = shelfTitle(card);
+        var signature = [shelf, title, ratingText, factsText, overview].join('\u0000');
         if (signature !== state.heroSignature) {
-            setText(state.refs.title, String(title));
-            setText(state.refs.meta, metaText);
+            setText(state.refs.eyebrow, shelf);
+            setText(state.refs.title, title);
+            setText(state.refs.ratingValue, ratingText);
+            setText(state.refs.facts, factsText);
             setText(state.refs.overview, overview);
-            state.refs.meta.hidden = !metaText;
+            state.refs.eyebrow.hidden = !shelf;
+            state.refs.rating.hidden = !ratingText;
             state.refs.overview.hidden = !overview;
             state.heroSignature = signature;
             state.stats.heroUpdates++;
@@ -377,7 +519,7 @@
     function queueFocus(card, dirty) {
         if (state.destroyed || !state.homeActive || document.hidden || !card || !state.root || !state.root.contains(card)) return;
         if (card === state.pendingCard) return;
-        if (card === state.currentCard && !state.pendingCard && !dirty && (state.imageURL || Date.now() < state.imageRetryAfter)) return;
+        if (card === state.currentCard && !state.pendingCard && !dirty && (state.imageSettled || state.imageTimer)) return;
         clearFocus();
         if (card !== state.currentCard) cancelImage();
         observeCard(card);
@@ -398,9 +540,68 @@
             if (card) { bindCardEvents(card); queueFocus(card); }
         });
     }
+    function isRowBody(node) {
+        return node && node.nodeType === 1 && node.classList.contains('scroll__body') && !!closest(node, '.items-line');
+    }
+    // Rows append cards lazily while the user scrolls right. Watch only the
+    // direct card containers of rows (childList, no subtree), never the
+    // catalogue: a late card is bound in the same frame it is inserted.
+    function observeRows() {
+        if (!state.homeObserver || state.homeObserverMode !== 'structural' || !state.root) return;
+        var bodies = state.root.querySelectorAll('.items-line .scroll__body');
+        for (var i = 0; i < bodies.length; i++) {
+            if (state.rowBodies.has(bodies[i])) continue;
+            state.homeObserver.observe(bodies[i], { childList: true });
+            state.rowBodies.add(bodies[i]);
+            state.rowCount++;
+        }
+    }
+    function syncRows() {
+        state.rowTimer = 0;
+        if (state.destroyed || !state.homeActive || document.hidden || !state.root) return;
+        state.stats.rowSyncs++;
+        observeRows();
+        state.stats.lateCards += bindCardsIn(state.root);
+        var focused = state.root.querySelector('.card.focus');
+        if (focused && focused !== state.currentCard && focused !== state.pendingCard) queueFocus(focused);
+    }
+    function scheduleRowSync() {
+        if (state.destroyed || !state.homeActive || document.hidden || state.rowTimer) return;
+        state.rowTimer = paint(syncRows);
+    }
     function meaningfulInsert(node) {
         if (!node || node.nodeType !== 1 || node.hasAttribute('data-atvp-hero')) return false;
         return (node.matches && node.matches('.card,.scroll,.activity__body,.items-line')) || !!node.querySelector('.card,.scroll');
+    }
+    function homeMutations(records) {
+        if (state.destroyed || document.hidden) return;
+        var structural = false;
+        var late = false;
+        for (var i = 0; i < records.length; i++) {
+            var record = records[i];
+            if (closest(record.target, '[data-atvp-hero]')) continue;
+            if (state.homeObserverMode === 'structural' && isRowBody(record.target)) {
+                for (var a = 0; a < record.addedNodes.length; a++) {
+                    var added = record.addedNodes[a];
+                    if (added.nodeType !== 1) continue;
+                    var count = bindCardsIn(added);
+                    if (count) { state.stats.lateCards += count; late = true; }
+                }
+                continue;
+            }
+            for (var j = 0; j < record.addedNodes.length && !structural; j++) {
+                if (meaningfulInsert(record.addedNodes[j])) structural = true;
+            }
+            for (var k = 0; k < record.removedNodes.length && !structural; k++) {
+                if (meaningfulInsert(record.removedNodes[k])) structural = true;
+            }
+        }
+        if (structural) scheduleRefresh();
+        else if (late && state.root) {
+            // DPAD may already rest on a card that arrived in this batch.
+            var focused = state.root.querySelector('.card.focus');
+            if (focused && focused !== state.currentCard) queueFocus(focused);
+        }
     }
     function observeHome(root, bootstrap) {
         if (!window.MutationObserver || document.hidden) return;
@@ -409,25 +610,15 @@
         if (state.homeObserver) state.homeObserver.disconnect();
         window.clearTimeout(state.homeBootstrapTimer);
         state.homeBootstrapTimer = 0;
+        state.rowBodies = new WeakSet();
+        state.rowCount = 0;
         state.homeObserverRoot = root;
         state.homeObserverMode = mode;
-        if (!state.homeObserver) state.homeObserver = new MutationObserver(function (records) {
-            if (state.destroyed || document.hidden) return;
-            for (var i = 0; i < records.length; i++) {
-                var record = records[i];
-                if (closest(record.target, '[data-atvp-hero]')) continue;
-                for (var j = 0; j < record.addedNodes.length; j++) {
-                    if (meaningfulInsert(record.addedNodes[j])) { scheduleRefresh(); return; }
-                }
-                for (var k = 0; k < record.removedNodes.length; k++) {
-                    if (meaningfulInsert(record.removedNodes[k])) { scheduleRefresh(); return; }
-                }
-            }
-        });
+        if (!state.homeObserver) state.homeObserver = new MutationObserver(homeMutations);
         if (bootstrap) {
             // Bounded fallback for Lampa versions that append the first cards
             // without an activity-ready signal. Afterwards observe only the
-            // three structural roots, never the whole catalogue subtree.
+            // structural roots and row containers, never the whole subtree.
             state.homeObserver.observe(root, { childList: true, subtree: true });
             state.homeBootstrapTimer = window.setTimeout(function () {
                 state.homeBootstrapTimer = 0;
@@ -437,9 +628,14 @@
             state.homeObserver.observe(root, { childList: true });
             var body = root.querySelector('.activity__body');
             if (body) state.homeObserver.observe(body, { childList: true });
-            if (state.scroll) state.homeObserver.observe(state.scroll, { childList: true });
-            var content = state.scroll && state.scroll.querySelector('.scroll__content');
-            if (content) state.homeObserver.observe(content, { childList: true });
+            if (state.scroll) {
+                state.homeObserver.observe(state.scroll, { childList: true });
+                var content = state.scroll.querySelector('.scroll__content');
+                if (content) state.homeObserver.observe(content, { childList: true });
+                var rows = content && content.querySelector('.scroll__body');
+                if (rows) state.homeObserver.observe(rows, { childList: true });
+            }
+            observeRows();
         }
     }
     function observeActivities(root) {
@@ -475,20 +671,26 @@
         // Lampa versions differ in unsubscribe support. Register one dispatcher
         // per page, then release its callback on destroy (no retained DOM/state).
         var bridge = window.__apple_tv_plus_activity_bridge;
-        if (bridge && bridge.version !== 2 && Lampa.Listener.remove) {
+        if (bridge && bridge.version !== 2 && bridge.version !== 3 && Lampa.Listener.remove) {
             Lampa.Listener.remove('activity', bridge.dispatch);
             Lampa.Listener.remove('app', bridge.dispatch);
             bridge = null;
         }
         if (!bridge) {
-            bridge = { callback: null };
+            bridge = { callback: null, lineCallback: null };
             window.__apple_tv_plus_activity_bridge = bridge;
-            bridge.version = 2;
             bridge.dispatch = function (event) { if (bridge.callback) bridge.callback(event); };
             Lampa.Listener.follow('activity', bridge.dispatch);
             Lampa.Listener.follow('app', bridge.dispatch);
         }
+        if (!bridge.lineDispatch) {
+            // Native rows announce lazily appended cards on the 'line' channel.
+            bridge.lineDispatch = function (event) { if (bridge.lineCallback) bridge.lineCallback(event); };
+            Lampa.Listener.follow('line', bridge.lineDispatch);
+        }
+        bridge.version = 3;
         bridge.callback = activityEvent;
+        bridge.lineCallback = lineEvent;
     }
     function activityEvent(event) {
         if (state.destroyed || document.hidden) return;
@@ -498,6 +700,23 @@
             cancelRefresh();
             refresh();
         } else scheduleRefresh();
+    }
+    function lineEvent(event) {
+        if (state.destroyed || document.hidden || !state.homeActive || !state.root || !event) return;
+        if (event.type !== 'append' && event.type !== 'visible' && event.type !== 'create') return;
+        var body = element(event.body) || element(event.scroll && event.scroll.render && event.scroll.render(true));
+        if (body && !state.root.contains(body)) return;
+        scheduleRowSync();
+    }
+    function syncStage() {
+        // Re-entry after a detail page or a hidden tab: every visible layer must
+        // describe the card that is selected now, never an empty stage.
+        if (!state.refs) return;
+        var card = state.currentCard;
+        if (!card) return;
+        var url = artwork(cardData(card));
+        if (url && url === state.loadedImageURL) showSlot(state.imageSlot);
+        else { hideSlots(); showNativePoster(card); }
     }
     function refresh() {
         state.frame = 0;
@@ -509,7 +728,7 @@
         var active = activeActivity();
         var root = active && active.root;
         observeActivities(root);
-        if (state.fullRoot && active && root && (active.component !== 'full' || state.fullRoot !== root)) {
+        if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
         }
@@ -540,12 +759,16 @@
             detachHome();
             state.root = root;
         }
+        var resumed = !state.homeActive;
         state.homeActive = true;
         if (!state.hero) createHero(root, scroll);
         pruneCardEvents();
-        Array.prototype.forEach.call(root.querySelectorAll('.card'), bindCardEvents);
+        bindCardsIn(root);
         observeHome(root, false);
-        queueFocus(root.querySelector('.card.focus') || firstCard, true);
+        observeRows();
+        var target = root.querySelector('.card.focus') || (state.currentCard && root.contains(state.currentCard) ? state.currentCard : firstCard);
+        if (resumed && state.currentCard === target) syncStage();
+        queueFocus(target, true);
     }
     function scheduleRefresh() {
         if (state.destroyed) return;
@@ -561,14 +784,17 @@
             cancelRefresh();
             cancelImage();
             disconnectCard();
-            window.clearTimeout(state.homeBootstrapTimer);
-            state.homeBootstrapTimer = 0;
-            [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
-            state.mount = state.homeObserverRoot = null;
-            state.homeObserverMode = '';
+            disconnectHome();
+            // Settle the stage before sleeping: a half-finished poster hand-off
+            // must not leave both layers (or neither) when the user returns.
+            if (state.refs && state.loadedImageURL && state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
+            else cancelPosterRetire();
+            [state.mountObserver, state.activityObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
+            state.mount = null;
         }
         else {
             state.currentCard = null;
+            state.imageSettled = false;
             scheduleRefresh();
         }
     }
@@ -591,6 +817,7 @@
         state.jquery = null;
         var bridge = window.__apple_tv_plus_activity_bridge;
         if (bridge && bridge.callback === activityEvent) bridge.callback = null;
+        if (bridge && bridge.lineCallback === lineEvent) bridge.lineCallback = null;
         var style = document.getElementById(STYLE_ID);
         if (style && style.parentNode) style.parentNode.removeChild(style);
         if (document.body) document.body.classList.remove('atvp-ui');
@@ -601,10 +828,13 @@
     function start() {
         if (state.destroyed || state.started || !document.body) return;
         state.started = true;
-        var style = document.createElement('style');
-        style.id = STYLE_ID;
+        var style = document.getElementById(STYLE_ID);
+        if (!style) {
+            style = document.createElement('style');
+            style.id = STYLE_ID;
+            (document.head || document.documentElement).appendChild(style);
+        }
         style.textContent = css;
-        (document.head || document.documentElement).appendChild(style);
         document.body.classList.add('atvp-ui');
         document.addEventListener('hover:focus', focusEvent, true);
         document.addEventListener('hover:hover', focusEvent, true);
