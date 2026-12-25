@@ -270,14 +270,11 @@ body.atvp-ui .atvp-full .full-start-new__rate-line {
     gap: .45em;
     margin: 1.05em 0 .8em;
 }
-/* IMDb/KP are native asynchronous slots: reserve their geometry while hidden
-   instead of moving the other badges and actions when metadata arrives. The
-   slots remain invisible and empty until Lampa supplies a real rating. */
-body.atvp-ui .atvp-full .full-start-new__rate-line > .rate--imdb.hide,
-body.atvp-ui .atvp-full .full-start-new__rate-line > .rate--kp.hide {
-    display: flex !important;
-    visibility: hidden !important;
-}
+/* IMDb/KP arrive asynchronously. Empty slots are not reserved (that left a
+   hole between TMDB and the age badge): they stay display:none until a real
+   rating arrives and then join the row in place. Only the row's height is
+   fixed, so the details and action buttons below never move. */
+body.atvp-ui .atvp-full .full-start-new__rate-line { min-height: 2.35em; box-sizing: content-box; }
 body.atvp-ui .atvp-full .full-start-new__rate-line,
 body.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate,
 body.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate > * {
