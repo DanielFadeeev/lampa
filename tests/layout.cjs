@@ -14,7 +14,7 @@ const assert=require('node:assert/strict');
     .card{height:10em}.full-start__button{display:flex;padding:.35em 1em}
    </style><div class="head">Lampa</div><div class="wrap__content"><div class="activitys">
     <div class="activity"><div class="activity__body"><div><div class="scroll"><div class="scroll__content">
-    <div class="scroll__body"><div class="items-line"><div class="items-line__title">Выбор недели</div>
+    <div class="scroll__body"><div class="items-line items-line--type-default"><div class="items-line__title">Выбор недели</div>
     <div class="scroll__body"><div class="card focus"></div></div></div></div></div></div></div></div></div>
     </div></div>`);
    await page.evaluate(()=>{
@@ -47,6 +47,24 @@ const assert=require('node:assert/strict');
      rect('.atvp-main-scroll').bottom-innerHeight,!!document.querySelector('.card.focus')];
    });
    assert.ok(!off[0]&&Math.abs(off[1])<.1&&Math.abs(off[2])<.1&&off[3],JSON.stringify(off));
+   const checks=await page.evaluate(()=>{
+    const card=document.querySelector('.card');
+    card.innerHTML='<div class="card__view" style="position:relative;height:10em"><div class="card__quality" style="position:absolute;background:#ffe216;left:-.8em"><div>BDRIP</div></div><div class="card__vote" style="position:absolute">7.9</div></div>';
+    const box=s=>card.querySelector(s).getBoundingClientRect();
+    const q=box('.card__quality'),v=box('.card__vote'),poster=box('.card__view');
+    const row=document.createElement('div');
+    row.className='torrent-item';
+    row.innerHTML='<div class="torrent-item__details"><div class="torrent-item__size">72.34 GB</div></div>';
+    document.body.appendChild(row);
+    const size=getComputedStyle(row.firstChild.firstChild);
+    const normal=size.color!==size.backgroundColor;
+    row.classList.add('focus');
+    return [normal,size.color==='rgb(17, 19, 24)',size.backgroundColor==='rgb(245, 245, 247)',
+     q.left>=poster.left&&q.right<=poster.right&&q.bottom<=v.top,
+     getComputedStyle(card.querySelector('.card__quality')).backgroundColor!=='rgb(255, 226, 22)',
+     !window.__apple_tv_plus_ui.inputBound,poster.width>innerHeight*.19];
+   });
+   assert.ok(checks.every(Boolean),JSON.stringify(checks));
    await page.evaluate(()=>{
     window.field.onChange('true');
     window.active.component='full';

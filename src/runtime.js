@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.4.2 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.4.3 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.4.2';
+    var VERSION = '1.4.3';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
@@ -311,7 +311,7 @@
     function heroSize() {
         // 1080p/4K televisions get a sharp backdrop. It is also the size the
         // native Lampa background requests, so the browser cache shares it.
-        return (window.innerWidth || 0) > 1280 ? 'w1280' : 'w780';
+        return (window.innerWidth || 0) >= 1280 ? 'w1280' : 'w780';
     }
     function artwork(data) {
         var url = '';
@@ -419,8 +419,10 @@
         state.currentCard = card;
         observeCard(card);
         var desiredArtwork = artwork(data);
-        if (!desiredArtwork || desiredArtwork !== state.loadedImageURL) {
+        if (!desiredArtwork) {
             hideSlots();
+        } else if (desiredArtwork !== state.loadedImageURL) {
+            state.refs.images[state.imageSlot].classList.remove('atvp-image-visible');
         } else showSlot(state.imageSlot);
         var series = isSeries(data, card);
         var date = String(data.release_date || data.first_air_date || data.year || '');
@@ -449,6 +451,10 @@
             state.stats.heroUpdates++;
         }
         window.clearTimeout(state.imageTimer);
+        if (!desiredArtwork || desiredArtwork === state.loadedImageURL) {
+            updateImage(card);
+            return;
+        }
         // Metadata reacts promptly; image requests wait for deliberate dwell.
         state.imageTimer = window.setTimeout(function () { updateImage(card); }, 240);
     }
@@ -663,8 +669,18 @@
             }
         }
     }
+    function bindHeroInput(on) {
+        if (!!state.inputBound === on) return;
+        state.inputBound = on;
+        var listen = on ? 'addEventListener' : 'removeEventListener';
+        document[listen]('hover:focus', focusEvent, true);
+        document[listen]('hover:hover', focusEvent, true);
+        document[listen]('focusin', focusEvent, true);
+        document[listen]('keydown', remoteKey, true);
+    }
     function hookLampa() {
         registerSettings();
+        bindHeroInput(state.heroEnabled);
         var jq = jquery();
         if (!state.heroEnabled && state.jqueryBound) {
             state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
@@ -786,6 +802,8 @@
         }
         var scroll = root.querySelector('.activity__body .scroll');
         if (!state.heroEnabled) {
+            if (state.root === root && state.scroll === scroll && root.classList.contains('atvp-no-hero') &&
+                (!scroll || scroll.classList.contains('atvp-main-scroll'))) return;
             if (state.hero || state.root !== root || state.scroll !== scroll) detachHome();
             state.root = root;
             state.scroll = scroll;
@@ -858,10 +876,7 @@
         detachHome();
         if (state.fullRoot) state.fullRoot.classList.remove('atvp-full');
         state.fullRoot = state.mount = null;
-        document.removeEventListener('hover:focus', focusEvent, true);
-        document.removeEventListener('hover:hover', focusEvent, true);
-        document.removeEventListener('focusin', focusEvent, true);
-        document.removeEventListener('keydown', remoteKey, true);
+        bindHeroInput(false);
         document.removeEventListener('visibilitychange', visibilityChange);
         document.removeEventListener('DOMContentLoaded', start);
         if (state.jquery && state.jqueryBound) state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
@@ -888,10 +903,6 @@
         }
         style.textContent = css;
         document.body.classList.add('atvp-ui');
-        document.addEventListener('hover:focus', focusEvent, true);
-        document.addEventListener('hover:hover', focusEvent, true);
-        document.addEventListener('focusin', focusEvent, true);
-        document.addEventListener('keydown', remoteKey, true);
         document.addEventListener('visibilitychange', visibilityChange);
         scheduleRefresh();
         console.info('AppleTVPlusUI ready', VERSION);

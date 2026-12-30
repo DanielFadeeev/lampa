@@ -226,7 +226,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.4.2','1.4.3'));await sleep(100);
+    t.w.eval(code.replaceAll('1.4.3','1.4.4'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,1);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

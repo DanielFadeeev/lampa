@@ -30,7 +30,7 @@ const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
 assert.equal(subtrees.length, 2, 'only the single focused card and the bounded bootstrap use subtree');
 assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
-assert.match(runtime, /VERSION = '1\.4\.2'/);
+assert.match(runtime, /VERSION = '1\.4\.3'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
 assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 console.log('PASS contracts');
