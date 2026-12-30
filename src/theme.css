@@ -132,6 +132,26 @@ body.atvp-ui .atvp-full > .activity__body {
     transition: none !important;
 }
 
+/* Keep the source slide behind the native loader until details arrive. */
+body.atvp-ui .activity.atvp-hold {
+    opacity: 1 !important;
+    pointer-events: none;
+}
+body.atvp-ui .activity.atvp-home,
+body.atvp-ui .activity.atvp-full { transition: opacity .14s ease; }
+body.atvp-ui .activity.atvp-full > .activity__body {
+    transition: opacity .14s ease !important;
+}
+body.atvp-ui .activity.atvp-full .full-start__background.loaded { transition-duration: .14s !important; }
+body.atvp-ui.no--animation .activity.atvp-full > .activity__body,
+body.atvp-ui.no--animation .activity.atvp-home,
+body.atvp-ui.no--animation .activity.atvp-full { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+    body.atvp-ui .activity.atvp-full > .activity__body,
+    body.atvp-ui .activity.atvp-home,
+    body.atvp-ui .activity.atvp-full { transition: none !important; }
+}
+
 /* The focus ring fades without resizing a card or repainting a moving shadow. */
 body.atvp-ui .card {
     transition: none !important;
@@ -510,14 +530,28 @@ body.atvp-ui .atvp-hero {
     isolation: isolate;
     pointer-events: none;
     z-index: 1;
-    background: linear-gradient(110deg,#111722,#07080b 74%);
+    background: #0c1018;
 }
 body.atvp-ui .atvp-hero__stage {
     position: absolute;
     top: 0;
     bottom: 0;
     right: 0;
-    left: 23%;
+    --atvp-frame-ratio: 1.777778;
+    width: calc(var(--atvp-hero-height) * var(--atvp-frame-ratio));
+    max-width: 100%;
+    height: 100%;
+    max-height: calc(100vw / var(--atvp-frame-ratio));
+    margin: auto 0;
+}
+body.atvp-ui .atvp-hero__stage:after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(90deg,#0c1018,rgba(12,16,24,0) 24%);
 }
 body.atvp-ui .atvp-hero__art {
     position: absolute;
@@ -525,8 +559,8 @@ body.atvp-ui .atvp-hero__art {
     top: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: center 20%;
+    object-fit: contain;
+    object-position: center;
     opacity: 0;
     transition: opacity .24s ease;
 }
@@ -555,8 +589,8 @@ body.atvp-ui .atvp-hero__shade {
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(0deg,var(--atvp-bg) 0%,rgba(7,8,11,.55) 12%,rgba(7,8,11,0) 42%),
-                linear-gradient(90deg,#090c12 0%,#0c1018 23%,rgba(12,16,24,.83) 35%,rgba(12,16,24,.58) 50%,rgba(12,16,24,0) 76%);
+    background: linear-gradient(0deg,var(--atvp-bg) 0%,rgba(7,8,11,.15) 8%,rgba(7,8,11,0) 18%),
+                linear-gradient(90deg,#090c12 0%,rgba(12,16,24,.86) 34%,rgba(12,16,24,.5) 48%,rgba(12,16,24,0) 66%);
     z-index: 1;
 }
 body.atvp-ui .atvp-hero__content {
@@ -812,7 +846,7 @@ body.atvp-ui .atvp-hero__overview { overflow-wrap: break-word; }
 }
 @media (max-aspect-ratio: 4/3) {
     body.atvp-ui .atvp-hero__content { width: 88%; }
-    body.atvp-ui .atvp-hero__stage { left: 0; }
+    body.atvp-ui .atvp-hero__stage:after { background: linear-gradient(0deg,#0c1018,transparent 12%,transparent 88%,#0c1018); }
     body.atvp-ui .atvp-hero__shade {
         background: linear-gradient(0deg,#07080b,rgba(7,8,11,.3) 48%,rgba(7,8,11,.12)),
             linear-gradient(90deg,rgba(7,8,11,.88),rgba(7,8,11,.12));
@@ -842,5 +876,5 @@ body.atvp-ui .extensions__item--store .extensions__item-name { color: var(--atvp
 }
 @media (min-aspect-ratio: 21/9) {
     body.atvp-ui .atvp-full .full-start-new__body { font-size: 2.3vh; }
-    body.atvp-ui .atvp-hero__art { object-position: center 32%; }
+
 }

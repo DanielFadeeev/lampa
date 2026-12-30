@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.5.0 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.1 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.0';
+    var VERSION = '1.5.1';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
@@ -180,6 +180,15 @@
         window.clearTimeout(state.coverTimer);
         state.refs.cover.hidden = true;
         var image = state.refs.images[slot];
+        // Keep the whole source inside the banner. CSS recomputes the fit
+        // on window changes without a forced layout or a resize observer.
+        if (image.naturalHeight && image.naturalWidth) {
+            var ratio = image.naturalWidth / image.naturalHeight;
+            if (state.refs.ratio !== ratio) {
+                image.parentNode.style.setProperty('--atvp-frame-ratio', String(ratio));
+                state.refs.ratio = ratio;
+            }
+        }
         state.refs.images[1 - slot].classList.remove('atvp-image-visible');
         image.style.visibility = 'visible';
         image.classList.add('atvp-image-visible');
@@ -230,6 +239,7 @@
         disconnectHome();
         state.cardObserver = state.homeObserver = null;
         if (state.root) {
+            state.root.classList.remove('atvp-hold');
             state.root.classList.remove('atvp-home');
             state.root.classList.remove('atvp-no-hero');
         }
@@ -649,8 +659,8 @@
         else state.activityObserver = new MutationObserver(function (records) {
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|hold)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|hold)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
             })) scheduleRefresh();
         });
@@ -821,21 +831,31 @@
         hookLampa();
         var active = activeActivity();
         var root = active && active.root;
+        var leavingHome = state.lastActivity === state.root && !!state.root;
+        state.lastActivity = root;
         // Activity events alone suffice when all banner work is disabled.
         // Retain the navigation fallback only for hosts without a listener API.
-        if (state.heroEnabled || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
+        if (state.heroEnabled || (active && active.component === 'full') || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
         else if (state.mountObserver || state.activityObserver) {
             if (state.mountObserver) state.mountObserver.disconnect();
             if (state.activityObserver) state.activityObserver.disconnect();
             state.mount = state.mountObserver = state.activityObserver = null;
         }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
-            state.fullRoot.classList.remove('atvp-full');
+            // Lampa leaves the outgoing slide mounted for 200 ms. Its geometry
+            // must not revert while the native opacity transition is running.
+            if (!active || root === state.fullRoot) state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
         }
         if (active && active.component === 'full' && root && state.fullRoot !== root) {
             root.classList.add('atvp-full');
             state.fullRoot = root;
+        }
+        if (state.root) {
+            if (state.fullRoot && state.fullRoot.classList.contains('activity--load') &&
+                (leavingHome || state.root.classList.contains('atvp-hold')) && state.activityObserver) {
+                if (!state.root.classList.contains('atvp-hold')) state.root.classList.add('atvp-hold');
+            } else if (state.root.classList.contains('atvp-hold')) state.root.classList.remove('atvp-hold');
         }
         if (!active || active.component !== 'main' || !root) {
             if (state.root) {
@@ -922,8 +942,9 @@
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
         detachHome();
-        if (state.fullRoot) state.fullRoot.classList.remove('atvp-full');
-        state.fullRoot = state.mount = null;
+        var cached = document.querySelectorAll('.atvp-full');
+        for (var j = 0; j < cached.length; j++) cached[j].classList.remove('atvp-full');
+        state.lastActivity = state.fullRoot = state.mount = null;
         bindHeroInput(false);
         document.removeEventListener('visibilitychange', visibilityChange);
         document.removeEventListener('DOMContentLoaded', start);

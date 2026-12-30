@@ -1,6 +1,6 @@
 {
   "name": "lampa-apple-tv-plus-ui",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Horizon theme for Lampa. apple.js has zero runtime dependencies; jsdom is used only by local tests.",
   "scripts": {

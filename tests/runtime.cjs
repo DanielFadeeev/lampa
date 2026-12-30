@@ -92,6 +92,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280/b1.jpg'], 'w1280 on 1080p');
     t.finishImages(); await sleep(400);
     assert.equal(t.draws.length,0);
+    assert.equal(Number(q('.atvp-hero__stage').style.getPropertyValue('--atvp-frame-ratio')),16/9);
     assert.ok(t.d.querySelector('.atvp-hero img.atvp-image-visible'));
 
     // 2. burst of 15 focus events -> one request
@@ -136,12 +137,16 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(q('.atvp-hero__cover').hidden,true);
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
+    full.classList.add('activity--load');
     t.activities.current = { component: 'full', el: full };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(60);
     assert.ok(full.classList.contains('atvp-full'));
+    assert.ok(home.el.classList.contains('atvp-hold'));
+    full.classList.remove('activity--load'); await sleep(60);
+    assert.ok(!home.el.classList.contains('atvp-hold'));
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
-    assert.ok(!full.classList.contains('atvp-full'), 'atvp-full removed on leaving full');
+    assert.ok(full.classList.contains('atvp-full'), 'outgoing detail keeps geometry through native fade');
     assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
     t.activities.current = { component: 'full', el: full }; t.w.__apple_tv_plus_ui.refresh(); await sleep(40);
     t.activities.current = null; t.w.__apple_tv_plus_ui.refresh(); await sleep(40);
@@ -237,7 +242,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.0','1.5.1'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.1','1.5.2'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,1);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

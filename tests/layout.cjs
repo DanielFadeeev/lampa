@@ -40,6 +40,19 @@ const assert=require('node:assert/strict');
     assert.ok(d.top>=d.head-.1&&d.first>=d.top+height*.025&&d.last<=d.end-height*.03,info);
     assert.ok(d.ordered&&d.text&&d.rating&&Math.abs(d.end-d.list)<.1&&d.card>=d.end,info);
    }
+   const fits=await page.evaluate(()=>{
+    const stage=document.querySelector('.atvp-hero__stage');
+    const hero=stage.parentNode.getBoundingClientRect();
+    const art=stage.querySelector('img');
+    return [4/3,16/9,2.39,3.6].every(ratio=>{
+     stage.style.setProperty('--atvp-frame-ratio',ratio);
+     const frame=art.getBoundingClientRect();
+     return getComputedStyle(art).objectFit==='contain'&&Math.abs(frame.width-frame.height*ratio)<.15&&
+      frame.top>=hero.top-.1&&frame.bottom<=hero.bottom+.1&&frame.left>=hero.left-.1&&frame.right<=hero.right+.1&&
+      Math.abs(frame.width-Math.min(hero.width,hero.height*ratio))<.15;
+    });
+   });
+   assert.ok(fits,'frame fit '+width+'x'+height);
    const off=await page.evaluate(()=>{
     window.field.onChange('false');
     const rect=s=>document.querySelector(s).getBoundingClientRect();
