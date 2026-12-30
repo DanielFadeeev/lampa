@@ -18,14 +18,17 @@ function setup(width) {
         get() { return this.getAttribute('src') || ''; },
         set(v) { this.setAttribute('src', v); if (this.classList.contains('atvp-hero__art')) { requests.push(v); pending.push(this); } }
     });
+    let dimensions = [1280,720];
     const draws = [];
     w.HTMLCanvasElement.prototype.getContext = function () { return { drawImage() { draws.push([].slice.call(arguments)); } }; };
+    const fields = [], storage = {};
     const activities = { current: null };
     const listeners = {};
     w.Lampa = {
         Activity: { active: () => activities.current && { component: activities.current.component, activity: { render: () => activities.current.el } } },
         Api: { img: (p, s) => 'https://image.tmdb.org/t/p/' + s + '/' + p, sources: { tmdb: { getGenresNameFromIds: (t, ids) => ids.map((i) => 'Жанр' + i) } } },
-        Storage: { get: () => 'ru' },
+        Storage: { get:(k,d)=>storage[k]??d, set:(k,v)=>{storage[k]=v;} },
+        SettingsApi: {addParam:f=>fields.push(f),getParam:()=>fields},
         Listener: { follow: (n, fn) => { (listeners[n] = listeners[n] || []).push(fn); } }
     };
     function activity(component, html) {
@@ -59,17 +62,21 @@ function setup(width) {
     const focus = (c) => { d.querySelectorAll('.card.focus').forEach((x) => x.classList.remove('focus')); c.classList.add('focus'); c.dispatchEvent(new w.Event('hover:focus', { bubbles: false })); };
     const setHidden = (v) => { hidden = v; d.dispatchEvent(new w.Event('visibilitychange')); };
     const load = () => w.eval(code);
-    const finishImages = () => { while (pending.length) { const i = pending.shift(); if (i.onload) i.onload(); } };
-    return { dom, w, d, requests, draws, card, mainActivity, activity, activities, focus, setHidden, load, finishImages, listeners };
+    const finishImages = () => { while (pending.length) { const i = pending.shift(); if (i.onload) {
+        for(const [k,v] of [['naturalWidth',dimensions[0]],['naturalHeight',dimensions[1]]])
+            Object.defineProperty(i,k,{value:v,configurable:true});
+        i.onload();
+    } } };
+    return { dom, w, d, fields, storage, setDim: v=>{dimensions=v;}, requests, draws, card, mainActivity, activity, activities, focus, setHidden, load, finishImages, listeners };
 }
 const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, release_date: '2024-01-01', vote_average: 7.5, backdrop_path: '/b' + n + '.jpg', overview: 'Описание ' + n, genre_ids: [1, 2] }, extra);
-const vis = (n) => n.style.visibility;
+
 
 (async () => {
     // 1. mount: hero, eyebrow, meta, genres, w1280 on wide screens
     let t = setup(1920);
     const cards = [1, 2, 3].map((n) => t.card(movie(n)));
-    const wideCard = t.card(movie(9, { backdrop_path: '', title: 'Широкая' }), { wide: true, dim: [1280, 720] });
+    const wideCard = t.card(movie(9, { backdrop_path: '', background_image:'https://example.com/poster.jpg', title: 'Широкая' }), { wide: true, dim: [1280, 720] });
     const home = t.mainActivity([{ title: 'Популярное', cards: cards }, { title: 'Новое', cards: [wideCard] }]);
     t.load(); await sleep(100); focusInit(t, cards[0]); await sleep(50);
     function focusInit(t, c) { t.focus(c); }
@@ -80,11 +87,11 @@ const vis = (n) => n.style.visibility;
     assert.equal(q('.atvp-hero__title').textContent, 'Фильм 1');
     assert.equal(q('.atvp-hero__rating-value').textContent, '7.5');
     assert.match(q('.atvp-hero__facts').textContent, /2024.*Фильм.*Жанр1, Жанр2/);
-    assert.equal(q('.atvp-hero__poster').style.visibility, 'visible', 'poster shown immediately');
+    assert.equal(q('.atvp-hero canvas'),null);
     await sleep(320);
     assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280/b1.jpg'], 'w1280 on 1080p');
     t.finishImages(); await sleep(400);
-    assert.equal(vis(q('.atvp-hero__poster')), 'hidden', 'canvas hidden after backdrop onload');
+    assert.equal(t.draws.length,0);
     assert.ok(t.d.querySelector('.atvp-hero img.atvp-image-visible'));
 
     // 2. burst of 15 focus events -> one request
@@ -104,19 +111,17 @@ const vis = (n) => n.style.visibility;
     assert.equal(q('.atvp-hero__title').textContent, 'Фильм 50', 'late card drives the hero');
     assert.ok(t.w.__apple_tv_plus_ui.stats.lateCards >= 1);
 
-    // 4. wide card without backdrop: poster cover crop, no extra request
+    // 4. wide card without backdrop: gradient only, no extra request
     t.requests.length = 0; t.draws.length = 0;
     t.focus(wideCard); await sleep(350);
     assert.equal(t.requests.length, 0, 'no re-request of the poster as backdrop');
     assert.equal(q('.atvp-hero__eyebrow').textContent, 'Новое');
-    assert.equal(vis(q('.atvp-hero__poster')), 'visible');
-    const d0 = t.draws[t.draws.length - 1];
-    assert.ok(Math.abs(d0[3] / d0[4] - 640 / 360) < 0.01, 'wide source cropped to canvas aspect (cover)');
-    const sq = t.card(movie(60, { backdrop_path: '' }), { dim: [500, 500] });
-    home.rowBodies[0].appendChild(sq); await sleep(60); t.draws.length = 0;
-    t.focus(sq); await sleep(60);
-    const d1 = t.draws[t.draws.length - 1];
-    assert.ok(d1 && Math.abs(d1[3] / d1[4] - 640 / 360) < 0.01, 'square source also covers');
+    assert.equal(q('.atvp-image-visible'),null);
+    const portrait=t.card(movie(60));
+    home.rowBodies[0].appendChild(portrait); await sleep(60);
+    t.focus(portrait); await sleep(350); t.setDim([300,450]); t.finishImages();
+    assert.equal(q('.atvp-image-visible'),null,'reject vertical backdrop');
+    t.setDim([1280,720]);
 
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
@@ -137,9 +142,9 @@ const vis = (n) => n.style.visibility;
     // 6. visibilitychange: pause and recover with a coherent stage
     t.setHidden(true); const before = t.requests.length; t.focus(cards[2]); await sleep(350);
     assert.equal(t.requests.length, before, 'hidden tab makes no requests');
-    t.setHidden(false); await sleep(100);
+    t.setHidden(false); await sleep(350);
     t.finishImages(); await sleep(450);
-    const layers = [q('.atvp-hero__poster')].concat([].slice.call(t.d.querySelectorAll('.atvp-hero img'))).filter((n) => n.style.visibility === 'visible');
+    const layers = Array.from(t.d.querySelectorAll('.atvp-hero img')).filter((n) => n.style.visibility === 'visible');
     assert.ok(layers.length >= 1, 'stage not empty after resume');
     assert.equal(q('.atvp-hero__title').textContent, 'Фильм 3', 'focused card still described');
 
@@ -201,6 +206,36 @@ const vis = (n) => n.style.visibility;
         t.w.__apple_tv_plus_ui.destroy();
         t.dom.window.close();
     }
+    t=setup(1280);
+    const selected=t.card(movie(100));selected.classList.add('focus');
+    t.mainActivity([{title:'Test',cards:[selected]}]);
+    t.load();await sleep(350);
+    const toggle=(value)=>{
+        const f=t.fields[0];
+        assert.equal(f.component,'interface');assert.equal(f.param.default,true);
+        t.w.Lampa.Storage.set(f.param.name,value);
+        f.onChange(value);
+    };
+    assert.equal(t.requests.length,1);
+    toggle('false');t.finishImages();
+    const disabled=t.w.__apple_tv_plus_ui;
+    assert.equal(disabled.hero,null);assert.equal(disabled.requestedImage,null);
+    assert.equal(disabled.boundCards.length,0);assert.equal(disabled.homeObserverMode,'');
+    assert.equal(disabled.observedCard,null);
+    for (const name of ['homeObserver','cardObserver','activityObserver','mountObserver']) assert.equal(disabled[name],null);
+    assert.equal(t.listeners.line.length,1);
+    for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
+    t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
+    t.w.eval(code.replaceAll('1.4.2','1.4.3'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,1);
+    assert.equal(t.d.querySelector('.atvp-hero'),null);
+    toggle('true');await sleep(80);
+    assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
+    assert.equal(t.w.__apple_tv_plus_ui.currentCard,selected);
+    toggle(false);toggle(true);await sleep(100);
+    assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
+    t.w.__apple_tv_plus_ui.destroy();assert.equal(t.fields.length,0);
+    assert.equal(t.d.querySelector('.atvp-main-scroll'),null);
     console.log('PASS runtime behaviour');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

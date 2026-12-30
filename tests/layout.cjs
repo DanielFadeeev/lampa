@@ -1,25 +1,77 @@
-const {chromium}=require('playwright-core'), assert=require('node:assert/strict');
+'use strict';
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
 (async()=>{
- const b=await chromium.launch({channel:'chrome'});
+ const browser=await chromium.launch({channel:'chrome'});
  try {
- const p=await b.newPage(), errors=[];
- p.on('pageerror',e=>errors.push(e.message));
- for(const [width,height] of [[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
- await p.setViewportSize({width,height});
- await p.goto('about:blank');
- await p.setContent('<style>body{margin:0;font-size:'+Math.max(width/84.17*1.05,10.6)+'px}.activity{position:relative;height:90vh}</style><div class="activitys"><div class="activity"><div class="activity__body"><div><div class="scroll"><div class="scroll__content"><div class="scroll__body"><div class="items-line"><div class="items-line__title">Выбор недели</div><div class="scroll__body"><div class="card focus"></div></div></div></div></div></div></div></div></div></div>');
- await p.evaluate(()=>{
- document.querySelector('.card').card_data={title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
- window.Lampa={Activity:{active:()=>({component:'main',activity:{render:()=>document.querySelector('.activity')}})}};
- });
- await p.addScriptTag({path:'apple.js'});
- await p.waitForFunction(()=>document.querySelector('.atvp-hero__title')?.textContent);
- const dims=await p.evaluate(()=>{
- const rect=s=>document.querySelector(s).getBoundingClientRect();
- return [rect('.atvp-hero__content').top,rect('.atvp-hero__overview').bottom,rect('.atvp-main-scroll').top]
- });
- console.log(width,dims);assert(dims[0]>=0 && dims[1]<dims[2]);
- }
- assert.deepEqual(errors,[]);
- }finally{await b.close()}
+  const page=await browser.newPage(), errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  for(const [width,height] of [[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
+   await page.setViewportSize({width,height});
+   await page.goto('about:blank');
+   await page.setContent(`<style>
+    body{margin:0}.head{position:fixed;top:0}.activity{position:relative;height:calc(100vh - 2.75em)}
+    .card{height:10em}.full-start__button{display:flex;padding:.35em 1em}
+   </style><div class="head">Lampa</div><div class="wrap__content"><div class="activitys">
+    <div class="activity"><div class="activity__body"><div><div class="scroll"><div class="scroll__content">
+    <div class="scroll__body"><div class="items-line"><div class="items-line__title">Выбор недели</div>
+    <div class="scroll__body"><div class="card focus"></div></div></div></div></div></div></div></div></div>
+    </div></div>`);
+   await page.evaluate(()=>{
+    const root=document.querySelector('.activity');
+    document.querySelector('.card').card_data={title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
+    window.active={component:'main',activity:{render:()=>root}};
+    window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>window.field=f}};
+   });
+   await page.addScriptTag({path:'apple.js'});
+   await page.waitForFunction(()=>document.querySelector('.atvp-hero__title')?.textContent);
+   for(const scale of [.9,1,1.05,1.3]){
+    const d=await page.evaluate(font=>{
+     document.body.style.fontSize=font+'px';
+     const box=s=>document.querySelector(s).getBoundingClientRect();
+     const hero=box('.atvp-hero'), head=box('.head'), list=box('.atvp-main-scroll');
+     const lines=['eyebrow','title','meta','overview'].map(k=>box('.atvp-hero__'+k));
+     return {head:head.bottom,top:hero.top,end:hero.bottom,first:lines[0].top,last:lines[3].bottom,
+      list:list.top,card:box('.card').top,ordered:lines.every((b,i)=>b.height>0&&(!i||b.top>=lines[i-1].bottom-.1)),
+      rating:box('.atvp-hero__rating').bottom<=lines[2].bottom+.1,
+      text:lines.every(b=>b.left>=innerWidth*.03&&b.right<=innerWidth*.97)};
+    },Math.max(width/84.17*scale,10.6));
+    const info=JSON.stringify({width,height,scale,...d});
+    assert.ok(d.top>=d.head-.1&&d.first>=d.top+height*.025&&d.last<=d.end-height*.03,info);
+    assert.ok(d.ordered&&d.text&&d.rating&&Math.abs(d.end-d.list)<.1&&d.card>=d.end,info);
+   }
+   const off=await page.evaluate(()=>{
+    window.field.onChange('false');
+    const rect=s=>document.querySelector(s).getBoundingClientRect();
+    return [!!document.querySelector('.atvp-hero'),rect('.atvp-main-scroll').top-rect('.head').bottom,
+     rect('.atvp-main-scroll').bottom-innerHeight,!!document.querySelector('.card.focus')];
+   });
+   assert.ok(!off[0]&&Math.abs(off[1])<.1&&Math.abs(off[2])<.1&&off[3],JSON.stringify(off));
+   await page.evaluate(()=>{
+    window.field.onChange('true');
+    window.active.component='full';
+    const root=document.createElement('div');root.className='activity';
+    root.innerHTML='<div class="full-start-new__rate-line"><div class="full-start__rate">7.5</div><div class="full-start__rate">8.6</div></div><div class="full-start-new__buttons">'+['Смотреть','Избранное','Реакции'].map((t,i)=>'<div class="selector full-start__button '+(i?'':'button--play')+'"><span>'+t+'</span></div>').join('')+'</div>';
+    document.querySelector('.activitys').appendChild(root);
+    window.active.activity.render=()=>root;
+    window.__apple_tv_plus_ui.refresh();
+   });
+   await page.waitForSelector('.atvp-full');
+   for(const index of [0,1,2,-1]){
+    const result=await page.evaluate(i=>{
+     const buttons=Array.from(document.querySelectorAll('.full-start__button'));
+     buttons.forEach((el,k)=>el.classList.toggle('focus',i===k));
+     const styles=buttons.map(el=>getComputedStyle(el));
+     const separated=selector=>Array.from(document.querySelectorAll(selector)).every((el,k,a)=>!k||el.getBoundingClientRect().left>a[k-1].getBoundingClientRect().right);
+     return {colors:styles.map(s=>s.backgroundColor),outline:styles.map(s=>s.outlineStyle),
+      spaced:separated('.full-start__button')&&separated('.full-start__rate')};
+    },index);
+    assert.ok(result.spaced&&result.outline.every(x=>x==='none'));
+    result.colors.forEach((color,i)=>assert.equal(color==='rgb(245, 245, 247)',index===i));
+    if(index!==0)assert.equal(result.colors[0],'rgba(255, 255, 255, 0.16)');
+   }
+   console.log('PASS',width,height,'4 font scales, hero on/off, focus and spacing');
+  }
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

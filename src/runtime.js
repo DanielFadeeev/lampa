@@ -1,5 +1,5 @@
 /*
- * Apple TV+ presentation for Lampa 1.4.1 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.4.2 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,9 +11,9 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.4.1';
+    var VERSION = '1.4.2';
     var STYLE_ID = 'apple-tv-plus-ui-style';
-    var POSTER_RETIRE_MS = 280;
+    var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
     if (previous && !previous.destroyed) {
         if (previous.version === VERSION) return;
@@ -27,17 +27,18 @@
     }
 
     var state = {
+        heroEnabled: true, settings: null, storage: null,
         version: VERSION, destroyed: false, started: false,
         root: null, fullRoot: null, hero: null, scroll: null, refs: null, homeActive: false,
         currentCard: null, pendingCard: null, observedCard: null, heroSignature: '',
-        imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null, posterCard: null, posterURL: '',
+        imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
-        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, posterTimer: 0, rowTimer: 0,
+        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
         alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
-        homeObserverRoot: null, homeObserverMode: '', rowBodies: new WeakSet(), rowCount: 0,
-        homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: new WeakSet(),
-        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, posterCopies: 0, rowSyncs: 0, lateCards: 0 }
+        homeObserverRoot: null, homeObserverMode: '', rowBodies: nodeSet(), rowCount: 0,
+        homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: nodeSet(),
+        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, rowSyncs: 0, lateCards: 0 }
     };
     window.__apple_tv_plus_ui = state;
 
@@ -52,11 +53,30 @@
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var STAR_PATH = 'M12 2.6l2.83 6.08 6.67.78-4.93 4.56 1.31 6.58L12 17.3l-5.88 3.3 1.31-6.58L2.5 9.46l6.67-.78z';
 
+    // WeakSet is missing on some older TV engines. The fallback is cleared
+    // on detach and pruned when a shelf releases its cards.
+    function nodeSet() {
+        if (window.WeakSet) return new window.WeakSet();
+        var nodes = [];
+        return {
+            has: function (node) { return nodes.indexOf(node) !== -1; },
+            add: function (node) { if (!this.has(node)) nodes.push(node); },
+            'delete': function (node) {
+                var i = nodes.indexOf(node);
+                if (i !== -1) nodes.splice(i, 1);
+            }
+        };
+    }
     function element(value) {
         return value && (value.nodeType === 1 ? value : value[0] && value[0].nodeType === 1 ? value[0] : null);
     }
     function closest(node, selector) {
-        return node && node.nodeType === 1 && node.closest ? node.closest(selector) : null;
+        while (node && node.nodeType === 1) {
+            var match = node.matches || node.webkitMatchesSelector;
+            if (match && match.call(node, selector)) return node;
+            node = node.parentNode;
+        }
+        return null;
     }
     function make(tag, className, text) {
         var node = document.createElement(tag);
@@ -112,7 +132,7 @@
     function clearCardEvents() {
         state.boundCards.forEach(unbindCard);
         state.boundCards = [];
-        state.boundCardSet = new WeakSet();
+        state.boundCardSet = nodeSet();
         cancelPaint(state.keyTimer);
         cancelPaint(state.rowTimer);
         state.keyTimer = state.rowTimer = 0;
@@ -155,34 +175,11 @@
         state.imageURL = state.loadedImageURL;
         state.imageSettled = false;
     }
-    function cancelPosterRetire() {
-        window.clearTimeout(state.posterTimer);
-        state.posterTimer = 0;
-    }
-    function hidePoster() {
-        cancelPosterRetire();
-        if (!state.refs) return;
-        state.refs.poster.classList.remove('atvp-image-visible');
-        state.refs.poster.style.visibility = 'hidden';
-    }
-    // The poster copy stays opaque under the fading backdrop and leaves the
-    // compositor once the backdrop is fully visible (one timer, never a loop).
-    function retirePoster(immediate) {
-        cancelPosterRetire();
-        if (!state.refs) return;
-        if (immediate || state.refs.poster.style.visibility === 'hidden') { hidePoster(); return; }
-        state.posterTimer = window.setTimeout(function () {
-            state.posterTimer = 0;
-            hidePoster();
-        }, POSTER_RETIRE_MS);
-    }
     function showSlot(slot) {
         var image = state.refs.images[slot];
-        var alreadyShown = image.style.visibility === 'visible' && image.classList.contains('atvp-image-visible');
         state.refs.images[1 - slot].classList.remove('atvp-image-visible');
         image.style.visibility = 'visible';
         image.classList.add('atvp-image-visible');
-        retirePoster(alreadyShown);
     }
     function hideSlots() {
         state.refs.images.forEach(function (image) {
@@ -192,7 +189,6 @@
     }
     function disconnectCard() {
         if (state.cardObserver) state.cardObserver.disconnect();
-        if (state.observedCard) state.observedCard.removeEventListener('load', focusedCardChange, true);
         state.observedCard = null;
     }
     function focusedCardChange() {
@@ -209,7 +205,6 @@
             if (!state.cardObserver) state.cardObserver = new MutationObserver(focusedCardChange);
             state.cardObserver.observe(card, { childList: true, subtree: true, characterData: true });
         }
-        card.addEventListener('load', focusedCardChange, true);
     }
     function disconnectHome() {
         window.clearTimeout(state.alignTimer);
@@ -221,31 +216,31 @@
         if (state.homeObserver) state.homeObserver.disconnect();
         state.homeObserverRoot = null;
         state.homeObserverMode = '';
-        state.rowBodies = new WeakSet();
+        state.rowBodies = nodeSet();
         state.rowCount = 0;
     }
     function detachHome() {
         clearFocus();
         clearCardEvents();
         cancelImage();
-        cancelPosterRetire();
         disconnectCard();
         disconnectHome();
-        if (state.root) state.root.classList.remove('atvp-home');
+        state.cardObserver = state.homeObserver = null;
+        if (state.root) {
+            state.root.classList.remove('atvp-home');
+            state.root.classList.remove('atvp-no-hero');
+        }
         if (state.scroll) state.scroll.classList.remove('atvp-main-scroll');
         if (state.refs) state.refs.images.forEach(function (image) {
             image.onload = image.onerror = null;
             image.removeAttribute('src');
         });
-        if (state.refs && state.refs.poster) state.refs.poster.width = state.refs.poster.height = 0;
         if (state.hero && state.hero.parentNode) state.hero.parentNode.removeChild(state.hero);
         state.root = state.scroll = state.hero = state.refs = state.currentCard = null;
         state.homeActive = false;
         state.imageURL = state.loadedImageURL = state.heroSignature = '';
         state.failedImageURL = '';
         state.imageRetryAfter = 0;
-        state.posterCard = null;
-        state.posterURL = '';
     }
     function suspendHome() {
         if (!state.homeActive) return;
@@ -257,10 +252,6 @@
         cancelImage();
         disconnectCard();
         disconnectHome();
-        // Finish a pending poster hand-off now: no timer survives the slide.
-        if (state.refs && state.loadedImageURL && state.loadedImageURL === state.imageURL &&
-            state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
-        else cancelPosterRetire();
         // The next activation must re-evaluate the selected card from scratch.
         state.currentCard = null;
     }
@@ -268,13 +259,6 @@
         var hero = make('section', 'atvp-hero');
         hero.setAttribute('aria-hidden', 'true');
         hero.setAttribute('data-atvp-hero', 'true');
-        // One reused, bounded surface copies already decoded native poster
-        // pixels. It issues no URL request, CORS readback or full-size preload.
-        var poster = make('canvas', 'atvp-hero__art atvp-hero__poster');
-        poster.width = 640;
-        poster.height = 360;
-        poster.style.visibility = 'hidden';
-        hero.appendChild(poster);
         var images = [make('img', 'atvp-hero__art'), make('img', 'atvp-hero__art')];
         images.forEach(function (image) {
             image.alt = '';
@@ -311,7 +295,7 @@
         state.scroll = scroll;
         state.hero = hero;
         state.refs = {
-            images: images, poster: poster, eyebrow: eyebrow, title: title, meta: meta,
+            images: images, eyebrow: eyebrow, title: title, meta: meta,
             rating: rating, ratingValue: ratingValue, facts: facts, overview: overview
         };
         // A new DOM must be populated even when the previously selected title
@@ -333,62 +317,11 @@
         var url = '';
         var size = heroSize();
         try {
-            if (data.backdrop_path && window.Lampa && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, size);
-            else if (data.background_image) url = data.background_image;
+            if (!data.backdrop_path || data.backdrop_path === data.poster_path) return '';
+            if (window.Lampa && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, size);
+            else if (/^https?:\/\//i.test(data.backdrop_path)) url = data.backdrop_path;
         } catch (ignore) { url = ''; }
-        // Without a real backdrop the decoded native poster is the artwork:
-        // never request the same poster again under another size.
         return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\/+/, '/t/p/' + size + '/') : '';
-    }
-    function posterSource(card) {
-        var image = card.querySelector('.card__img');
-        var url = image && (image.currentSrc || (image.getAttribute('src') && image.src));
-        var valid = image && image.complete && image.naturalWidth >= 64 && image.naturalHeight >= 64 &&
-            url && !/^(?:data:)|img_(?:load|broken)|placeholder|transparent|\.svg(?:[?#]|$)/i.test(url);
-        return valid ? { image: image, url: url } : null;
-    }
-    function showNativePoster(card) {
-        var canvas = state.refs.poster;
-        var source = posterSource(card);
-        cancelPosterRetire();
-        if (!source) {
-            canvas.classList.remove('atvp-image-visible');
-            canvas.style.visibility = 'hidden';
-            state.posterCard = null;
-            state.posterURL = '';
-            return false;
-        }
-        if (state.posterCard !== card || state.posterURL !== source.url) {
-            canvas.classList.remove('atvp-image-visible');
-            canvas.style.visibility = 'hidden';
-            try {
-                var context = canvas.getContext('2d');
-                if (!context) return false;
-                var image = source.image;
-                var iw = image.naturalWidth, ih = image.naturalHeight;
-                // object-fit: cover for any source proportion (portrait poster,
-                // square artwork or a 16:9 wide card) without distortion.
-                var scale = Math.max(canvas.width / iw, canvas.height / ih);
-                var sw = Math.min(iw, canvas.width / scale);
-                var sh = Math.min(ih, canvas.height / scale);
-                var sx = (iw - sw) / 2;
-                // Portrait key art keeps faces/titles from its upper third.
-                var sy = (ih - sh) * (ih > iw * 1.1 ? 0.3 : 0.5);
-                context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-                state.posterCard = card;
-                state.posterURL = source.url;
-                state.stats.posterCopies++;
-            } catch (ignore) {
-                canvas.classList.remove('atvp-image-visible');
-                canvas.style.visibility = 'hidden';
-                state.posterCard = null;
-                state.posterURL = '';
-                return false;
-            }
-        }
-        canvas.style.visibility = 'visible';
-        canvas.classList.add('atvp-image-visible');
-        return true;
     }
     function updateImage(card) {
         state.imageTimer = 0;
@@ -407,8 +340,6 @@
             state.imageURL = '';
             state.imageSettled = true;
             hideSlots();
-            // The poster copy is the stage; refresh it in case it decoded late.
-            showNativePoster(card);
             return;
         }
         // A failed request can be retried on a later focus/load/activity event,
@@ -423,6 +354,10 @@
         image.classList.remove('atvp-image-visible');
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
+            if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
+                image.onerror();
+                return;
+            }
             image.onload = image.onerror = null;
             state.requestedImage = null;
             state.imageSlot = nextSlot;
@@ -436,6 +371,7 @@
             if (state.destroyed || state.imageRequestID !== requestID) return;
             image.classList.remove('atvp-image-visible');
             image.onload = image.onerror = null;
+            image.removeAttribute('src');
             state.requestedImage = null;
             state.imageURL = '';
             state.imageSettled = true;
@@ -482,12 +418,9 @@
         if (state.currentCard !== card) state.imageSettled = false;
         state.currentCard = card;
         observeCard(card);
-        // The current film's native poster fills the stage immediately while
-        // its correct backdrop loads; another film's pixels never linger.
         var desiredArtwork = artwork(data);
         if (!desiredArtwork || desiredArtwork !== state.loadedImageURL) {
             hideSlots();
-            showNativePoster(card);
         } else showSlot(state.imageSlot);
         var series = isSeries(data, card);
         var date = String(data.release_date || data.first_air_date || data.year || '');
@@ -574,7 +507,8 @@
     }
     function meaningfulInsert(node) {
         if (!node || node.nodeType !== 1 || node.hasAttribute('data-atvp-hero')) return false;
-        return (node.matches && node.matches('.card,.scroll,.activity__body,.items-line')) || !!node.querySelector('.card,.scroll');
+        var match = node.matches || node.webkitMatchesSelector;
+        return (match && match.call(node, '.card,.scroll,.activity__body,.items-line')) || !!node.querySelector('.card,.scroll');
     }
     function homeMutations(records) {
         if (state.destroyed || document.hidden) return;
@@ -619,7 +553,7 @@
         if (state.homeObserver) state.homeObserver.disconnect();
         window.clearTimeout(state.homeBootstrapTimer);
         state.homeBootstrapTimer = 0;
-        state.rowBodies = new WeakSet();
+        state.rowBodies = nodeSet();
         state.rowCount = 0;
         state.homeObserverRoot = root;
         state.homeObserverMode = mode;
@@ -663,17 +597,81 @@
         else state.activityObserver = new MutationObserver(function (records) {
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|full)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|full)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
             })) scheduleRefresh();
         });
         var activities = mount.querySelectorAll('.activity');
         for (var i = 0; i < activities.length; i++) state.activityObserver.observe(activities[i], { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     }
+    function enabled(value) {
+        return value !== false && value !== 'false' && value !== '0' && value !== 0;
+    }
+    function changeHero(value) {
+        if (state.destroyed) return;
+        var on = enabled(value);
+        if (on === state.heroEnabled) return;
+        state.heroEnabled = on;
+        cancelRefresh();
+        detachHome();
+        refresh();
+    }
+    function registerSettings() {
+        var app = window.Lampa;
+        if (!app) return;
+        if (app.Storage && app.Storage.get && state.storage !== app.Storage) {
+            try {
+                state.heroEnabled = enabled(app.Storage.get(HERO_KEY, true));
+                state.storage = app.Storage;
+            } catch (ignore) { /* retry when Lampa is ready */ }
+        }
+        var api = app.SettingsApi;
+        if (!api || !api.addParam || state.settings) return;
+        // Older versions lack removeParam. Keep a single dispatcher per API,
+        // with no references to a previous instance after destroy().
+        var bridge = window.__atvp_settings;
+        if (!bridge || bridge.api !== api) {
+            bridge = { api: api, change: null };
+            var field = {
+                component: 'interface',
+                param: { name: HERO_KEY, type: 'trigger', 'default': true },
+                field: { name: 'Верхний баннер (Hero)', description: 'Горизонт · информация о выбранном фильме на главной' },
+                onChange: function (value) {
+                    // SettingsApi persists trigger values before onChange.
+                    if (bridge.change) bridge.change(value);
+                }
+            };
+            try { api.addParam(field); } catch (ignore) { return; }
+            bridge.field = field;
+            window.__atvp_settings = bridge;
+        }
+        bridge.change = changeHero;
+        state.settings = bridge;
+    }
+    function releaseSettings() {
+        var bridge = state.settings;
+        if (!bridge || bridge.change !== changeHero) return;
+        bridge.change = null;
+        state.settings = state.storage = null;
+        if (bridge.api.getParam) {
+            var fields = bridge.api.getParam('interface');
+            var index = fields && fields.indexOf ? fields.indexOf(bridge.field) : -1;
+            if (index >= 0) {
+                fields.splice(index, 1);
+                window.__atvp_settings = null;
+            }
+        }
+    }
     function hookLampa() {
+        registerSettings();
         var jq = jquery();
-        if (jq && !state.jqueryBound) {
+        if (!state.heroEnabled && state.jqueryBound) {
+            state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
+            state.jqueryBound = false;
+            state.jquery = null;
+        }
+        if (state.heroEnabled && jq && !state.jqueryBound) {
             jq(document).on('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
             state.jqueryBound = true;
             state.jquery = jq;
@@ -701,7 +699,7 @@
         }
         bridge.version = 3;
         bridge.callback = activityEvent;
-        bridge.lineCallback = lineEvent;
+        bridge.lineCallback = state.heroEnabled ? lineEvent : null;
     }
     function activityEvent(event) {
         if (state.destroyed || document.hidden) return;
@@ -727,7 +725,7 @@
         if (!card) return;
         var url = artwork(cardData(card));
         if (url && url === state.loadedImageURL) showSlot(state.imageSlot);
-        else { hideSlots(); showNativePoster(card); }
+        else hideSlots();
     }
     // Cached activities can restore a Y offset measured before the hero
     // existed. Wait for native transitions and only repair clipped focus.
@@ -759,7 +757,14 @@
         hookLampa();
         var active = activeActivity();
         var root = active && active.root;
-        observeActivities(root);
+        // Activity events alone suffice when all banner work is disabled.
+        // Retain the navigation fallback only for hosts without a listener API.
+        if (state.heroEnabled || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
+        else if (state.mountObserver || state.activityObserver) {
+            if (state.mountObserver) state.mountObserver.disconnect();
+            if (state.activityObserver) state.activityObserver.disconnect();
+            state.mount = state.mountObserver = state.activityObserver = null;
+        }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
@@ -770,21 +775,30 @@
         }
         if (!active || active.component !== 'main' || !root) {
             if (state.root) {
-                if (!state.root.isConnected) detachHome();
+                if (!document.documentElement.contains(state.root)) detachHome();
                 else suspendHome();
             }
-            if (!active && state.bootstrapAttempts++ < 30) state.bootstrapTimer = window.setTimeout(function () {
+            if (!active && (state.heroEnabled || !state.settings) && state.bootstrapAttempts++ < 30) state.bootstrapTimer = window.setTimeout(function () {
                 state.bootstrapTimer = 0;
                 scheduleRefresh();
             }, 500);
             return;
         }
-        if (state.root !== root) {
+        var scroll = root.querySelector('.activity__body .scroll');
+        if (!state.heroEnabled) {
+            if (state.hero || state.root !== root || state.scroll !== scroll) detachHome();
+            state.root = root;
+            state.scroll = scroll;
+            root.classList.add('atvp-home');
+            root.classList.add('atvp-no-hero');
+            if (scroll) scroll.classList.add('atvp-main-scroll');
+            return;
+        }
+        if (state.root !== root || root.classList.contains('atvp-no-hero')) {
             detachHome();
             state.root = root;
             observeHome(root, true);
         }
-        var scroll = root.querySelector('.activity__body .scroll');
         var firstCard = root.querySelector('.card');
         if (!scroll || !firstCard) {
             // A source reload can empty the row before the next batch arrives.
@@ -826,10 +840,6 @@
             cancelImage();
             disconnectCard();
             disconnectHome();
-            // Settle the stage before sleeping: a half-finished poster hand-off
-            // must not leave both layers (or neither) when the user returns.
-            if (state.refs && state.loadedImageURL && state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
-            else cancelPosterRetire();
             [state.mountObserver, state.activityObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
             state.mount = null;
         }
@@ -842,6 +852,7 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
+        releaseSettings();
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
         detachHome();

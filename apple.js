@@ -67,7 +67,7 @@
 })();
 
 /*
- * Apple TV+ presentation for Lampa 1.4.1 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.4.2 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -79,9 +79,9 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.4.1';
+    var VERSION = '1.4.2';
     var STYLE_ID = 'apple-tv-plus-ui-style';
-    var POSTER_RETIRE_MS = 280;
+    var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
     if (previous && !previous.destroyed) {
         if (previous.version === VERSION) return;
@@ -95,21 +95,22 @@
     }
 
     var state = {
+        heroEnabled: true, settings: null, storage: null,
         version: VERSION, destroyed: false, started: false,
         root: null, fullRoot: null, hero: null, scroll: null, refs: null, homeActive: false,
         currentCard: null, pendingCard: null, observedCard: null, heroSignature: '',
-        imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null, posterCard: null, posterURL: '',
+        imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
-        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, posterTimer: 0, rowTimer: 0,
+        refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
         alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
-        homeObserverRoot: null, homeObserverMode: '', rowBodies: new WeakSet(), rowCount: 0,
-        homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: new WeakSet(),
-        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, posterCopies: 0, rowSyncs: 0, lateCards: 0 }
+        homeObserverRoot: null, homeObserverMode: '', rowBodies: nodeSet(), rowCount: 0,
+        homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: nodeSet(),
+        stats: { refreshes: 0, heroUpdates: 0, imageRequests: 0, rowSyncs: 0, lateCards: 0 }
     };
     window.__apple_tv_plus_ui = state;
 
-    var css = "/*\n * Apple TV-inspired presentation. Native Lampa structure, data and focus order\n * remain authoritative. Focus geometry stays fixed; only opacity fades remain.\n */\n\n/* Shared palette: private variables cannot leak into native Lampa components. */\nbody.atvp-ui {\n    --atvp-bg: #07080b;\n    --atvp-surface: #14161c;\n    --atvp-primary: #f5f5f7;\n    --atvp-secondary: #b5b7c1;\n    --atvp-muted: #90939e;\n    --atvp-line: rgba(255,255,255,0.11);\n    background: var(--atvp-bg) !important;\n    color: var(--atvp-primary) !important;\n}\n\nbody.atvp-ui .background { opacity: .18 !important; filter: none !important; -webkit-filter: none !important; }\n\n/* A stable dark navigation surface is less expensive than live background blur. */\nbody.atvp-ui .head {\n    height: 2.75em !important;\n    background: linear-gradient(180deg,rgba(7,8,11,0.96),rgba(7,8,11,0.77)) !important;\n    border-bottom: 0;\n    backdrop-filter: none !important;\n    -webkit-backdrop-filter: none !important;\n}\nbody.atvp-ui .head__body {\n    box-sizing: border-box;\n    height: 2.75em !important;\n    min-height: 0;\n    padding: .35em 1.65em !important;\n    background: transparent !important;\n}\nbody.atvp-ui .wrap__content { padding-top: 2.75em !important; }\nbody.atvp-ui .head__actions { align-items: center; }\nbody.atvp-ui .head__logo-icon {\n    width: 1.85em;\n    height: 1.85em;\n    position: relative;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: .4em;\n    background: transparent;\n}\nbody.atvp-ui .head__logo-icon > img { opacity: 0 !important; }\nbody.atvp-ui .head__logo-icon:after {\n    content: \"TV+\";\n    position: absolute;\n    font-size: .95em;\n    font-weight: 700;\n    letter-spacing: -.06em;\n    color: var(--atvp-primary);\n    pointer-events: none;\n}\nbody.atvp-ui .head__title { font-size: .88em; font-weight: 500; letter-spacing: -.025em; opacity: .6; }\n/* The native clock is intentionally hidden for a quiet Apple TV header. */\nbody.atvp-ui .head__time { display: none !important; }\nbody.atvp-ui .head__action {\n    box-sizing: border-box;\n    width: 2em !important;\n    height: 2em !important;\n    padding: .35em !important;\n    margin-left: .85em !important;\n    border-radius: 50% !important;\n    transition: opacity .12s ease !important;\n}\nbody.atvp-ui .head__action > svg,\nbody.atvp-ui .head__action > img { width: 1.3em !important; height: 1.3em !important; }\nbody.atvp-ui .head__action.open--profile { padding: .18em !important; }\nbody.atvp-ui .head__action.open--profile > img,\nbody.atvp-ui .head__action.open--profile > svg { width: 1.64em !important; height: 1.64em !important; }\nbody.atvp-ui .head__markers { margin: 0 .4em 0 1em; font-size: .8em; }\nbody.atvp-ui .head__action.focus {\n    color: #101115 !important;\n    background: var(--atvp-primary) !important;\n}\n\nbody.atvp-ui .menu,\nbody.atvp-ui .settings__content,\nbody.atvp-ui .selectbox__content,\nbody.atvp-ui .modal__content,\nbody.atvp-ui .context-menu {\n    color: var(--atvp-primary);\n    background: rgba(20,23,30,0.98) !important;\n    border: 1px solid var(--atvp-line);\n    box-shadow: none !important;\n    backdrop-filter: none !important;\n    -webkit-backdrop-filter: none !important;\n}\nbody.atvp-ui .settings__content,\nbody.atvp-ui .selectbox__content,\nbody.atvp-ui .modal__content { border-radius: .9em !important; }\nbody.atvp-ui .menu__item,\nbody.atvp-ui .settings-param,\nbody.atvp-ui .selectbox-item { border-radius: .55em !important; }\nbody.atvp-ui .menu__item.focus,\nbody.atvp-ui .settings-param.focus,\nbody.atvp-ui .selectbox-item.focus {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n}\nbody.atvp-ui .settings-param.focus .settings-param__name,\nbody.atvp-ui .settings-param.focus .settings-param__value,\nbody.atvp-ui .settings-param.focus .settings-param__descr { color: inherit !important; }\n\n/* Native advanced-animation keyframes otherwise bounce the inner poster while\n   the theme scales its parent. Keep both levels stationary so Lampa's rail\n   scroller sees exactly the same geometry before and after a focus change. */\nbody.atvp-ui .card,\nbody.atvp-ui .card__view,\nbody.atvp-ui .head__action,\nbody.atvp-ui .menu__item,\nbody.atvp-ui .full-start__button,\nbody.atvp-ui .simple-button {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transform: none !important;\n    -webkit-transform: none !important;\n    will-change: auto !important;\n}\n/* Native advanced-animation also translates the entire activity body on entry.\n   A fixed hero outside that body must not separate from its moving catalogue. */\nbody.atvp-ui .atvp-home > .activity__body,\nbody.atvp-ui .atvp-full > .activity__body {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transform: none !important;\n    -webkit-transform: none !important;\n    transition: none !important;\n}\n\n/* The focus ring fades without resizing a card or repainting a moving shadow. */\nbody.atvp-ui .card {\n    transition: none !important;\n}\nbody.atvp-ui .card__img,\nbody.atvp-ui .card__view,\nbody.atvp-ui .card__filter { border-radius: .6em !important; }\nbody.atvp-ui .card__view { background: #17191f; box-shadow: none !important; transition: none !important; }\nbody.atvp-ui .card.focus,\nbody.atvp-ui .card.hover { z-index: 2; }\nbody.atvp-ui .card .card__view:after {\n    content: \"\";\n    position: absolute;\n    top: -3px !important;\n    left: -3px !important;\n    right: -3px !important;\n    bottom: -3px !important;\n    border: 2px solid #fff !important;\n    border-radius: calc(.6em + 3px) !important;\n    box-shadow: none !important;\n    pointer-events: none;\n    z-index: 3 !important;\n    opacity: 0;\n    transition: opacity .12s ease !important;\n}\nbody.atvp-ui .card.focus .card__view:after,\nbody.atvp-ui .card.hover .card__view:after { opacity: 1; }\nbody.atvp-ui .card__promo { background: linear-gradient(0deg,rgba(7,8,11,.85),rgba(7,8,11,0)) !important; }\nbody.atvp-ui .card__title {\n    color: #e8e9ed;\n    font-size: 1.02em !important;\n    font-weight: 500;\n    letter-spacing: -.015em;\n    line-height: 1.3;\n    -webkit-line-clamp: 2 !important;\n}\nbody.atvp-ui .card.focus .card__title,\nbody.atvp-ui .card.hover .card__title { color: #fff; }\nbody.atvp-ui .card__age { font-size: .82em; color: var(--atvp-muted); }\nbody.atvp-ui .card__vote,\nbody.atvp-ui .card__quality > div,\nbody.atvp-ui .card__type {\n    color: var(--atvp-primary) !important;\n    background: rgba(16,18,23,0.91) !important;\n    border: 1px solid rgba(255,255,255,0.09);\n    border-radius: .3em !important;\n}\nbody.atvp-ui .torrent-item,\nbody.atvp-ui .online-prestige,\nbody.atvp-ui .full-person,\nbody.atvp-ui .full-episode,\nbody.atvp-ui .full-review,\nbody.atvp-ui .tag-count,\nbody.atvp-ui .selector { border-radius: .6em; }\n/* Focus on dense lists is a clear outline, never a white fill: nested badges\n   and text keep their native contrast. */\nbody.atvp-ui .torrent-item.focus,\nbody.atvp-ui .online-prestige.focus,\nbody.atvp-ui .full-review.focus,\nbody.atvp-ui .tag-count.focus,\nbody.atvp-ui .full-descr__text.focus,\nbody.atvp-ui .items-line__more.focus,\nbody.atvp-ui .simple-keyboard-button.focus,\nbody.atvp-ui .keyboard-key.focus {\n    color: #fff !important;\n    background: rgba(255,255,255,.06) !important;\n    outline: 2px solid #fff;\n    outline-offset: -2px;\n}\nbody.atvp-ui .torrent-item.focus *,\nbody.atvp-ui .online-prestige.focus * { color: inherit; }\nbody.atvp-ui .full-person.focus:after,\nbody.atvp-ui .full-episode.focus:after { border-width: 2px !important; border-radius: .9em !important; }\nbody.atvp-ui .full-descr__text { line-height: 1.55; color: #d5d8e1; max-width: 46em; }\nbody.atvp-ui .items-line__more { background: rgba(255,255,255,.1); }\nbody.atvp-ui .items-line__title,\nbody.atvp-ui .category-full__title { font-weight: 600 !important; letter-spacing: -.025em; }\n\n/* Reuse native action elements so remote control and third-party actions survive. */\nbody.atvp-ui .full-start__button,\nbody.atvp-ui .simple-button {\n    border-radius: .65em !important;\n    transition: opacity .12s ease !important;\n    box-shadow: none !important;\n}\nbody.atvp-ui .full-start__button.focus,\nbody.atvp-ui .simple-button.focus {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n}\nbody.atvp-ui .full-start__poster,\nbody.atvp-ui .full-start__img,\nbody.atvp-ui .full-start-new__poster,\nbody.atvp-ui .full-start-new__img { border-radius: .7em !important; }\n\n/* Native detail screen: real poster, real source metadata and a quiet vignette. */\nbody.atvp-ui .atvp-full .full-start-new {\n    position: relative;\n    background: linear-gradient(90deg,rgba(7,8,11,0.85) 0%,rgba(7,8,11,0.64) 49%,rgba(7,8,11,0.16) 100%);\n    border-radius: .85em;\n}\nbody.atvp-ui .atvp-full .full-start-new__body { align-items: center; gap: 2.5em; }\nbody.atvp-ui .atvp-full .full-start-new__right { min-width: 0; }\nbody.atvp-ui .atvp-full .full-start-new__poster { border: 1px solid rgba(255,255,255,0.11); box-shadow: none !important; }\nbody.atvp-ui .atvp-full .full-start-new__head {\n    color: #c0c4ce;\n    font-size: .88em;\n    font-weight: 500;\n    letter-spacing: .025em;\n    margin-bottom: .7em;\n}\nbody.atvp-ui .atvp-full .full-start-new__title {\n    font-size: 3.05em !important;\n    font-weight: 700;\n    line-height: 1.08 !important;\n    letter-spacing: -.04em;\n    white-space: normal !important;\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    max-height: 2.2em;\n    overflow-wrap: break-word;\n}\nbody.atvp-ui .atvp-full .full-start-new__tagline {\n    color: #d2d4dc;\n    font-size: 1.03em !important;\n    line-height: 1.4;\n    margin-top: .7em;\n    max-height: 2.8em;\n    overflow: hidden;\n}\nbody.atvp-ui .atvp-full .full-start-new__rate-line {\n    display: flex;\n    align-items: center;\n    flex-wrap: wrap;\n    gap: .45em;\n    margin: 1.05em 0 .8em;\n}\n/* IMDb/KP arrive asynchronously. Empty slots are not reserved (that left a\n   hole between TMDB and the age badge): they stay display:none until a real\n   rating arrives and then join the row in place. Only the row's height is\n   fixed, so the details and action buttons below never move. */\nbody.atvp-ui .atvp-full .full-start-new__rate-line { min-height: 2.35em; box-sizing: content-box; }\nbody.atvp-ui .atvp-full .full-start-new__rate-line,\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate,\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate > * {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transition: none !important;\n    opacity: 1 !important;\n}\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate {\n    box-sizing: border-box;\n    flex: 0 0 5.8em;\n    width: 5.8em;\n    height: 2.35em;\n    font-variant-numeric: tabular-nums;\n}\nbody.atvp-ui .atvp-full .full-start__rate,\nbody.atvp-ui .atvp-full .full-start__pg,\nbody.atvp-ui .atvp-full .full-start__status {\n    margin: 0 !important;\n    border: 1px solid rgba(255,255,255,0.15);\n    border-radius: .3em;\n    background: rgba(18,21,27,0.85);\n    line-height: 1.2;\n    padding: .3em .5em;\n}\nbody.atvp-ui .atvp-full .full-start__rate > div:first-child { font-weight: 600; }\nbody.atvp-ui .atvp-full .full-start__rate > div + div {\n    color: #b9becb;\n    font-size: .68em;\n    letter-spacing: .045em;\n}\nbody.atvp-ui .atvp-full .full-start__pg,\nbody.atvp-ui .atvp-full .full-start__status { font-size: .8em; letter-spacing: .025em; }\nbody.atvp-ui .atvp-full .tag--quality > div,\nbody.atvp-ui .atvp-full .full-start__quality {\n    border: 1px solid rgba(255,255,255,0.25);\n    border-radius: .3em;\n    padding: .2em .4em;\n    font-weight: 600;\n    letter-spacing: .04em;\n}\nbody.atvp-ui .atvp-full .full-start-new__details {\n    color: #c0c4ce;\n    font-size: .88em;\n    line-height: 1.65;\n    margin: .75em 0;\n}\nbody.atvp-ui .atvp-full .full-start-new__split { opacity: .4; padding: 0 .5em; }\nbody.atvp-ui .atvp-full .full-start-new__reactions { font-size: .82em; opacity: .85; }\nbody.atvp-ui .atvp-full .full-start-new__buttons {\n    display: flex;\n    align-items: center;\n    flex-wrap: wrap;\n    gap: .65em;\n    margin-top: 1.2em;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button {\n    flex: 0 0 auto;\n    margin: 0 !important;\n    min-height: 2.85em;\n    max-width: 100%;\n    background: rgba(255,255,255,0.07);\n    border: 1px solid rgba(255,255,255,0.11);\n}\n/* Native Lampa hides every nonfocused action label with display:none. That\n   shrinks Play and expands the next button, pushing all remaining actions on\n   each key press. Reserve every label at all times; native handlers and focus\n   order survive, and text-only third-party actions remain readable. */\nbody.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button > span {\n    display: inline-block !important;\n    max-width: 14em;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > .button--play {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n    border-color: transparent;\n    font-weight: 600;\n    padding-left: 1.1em;\n    padding-right: 1.25em;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > .button--play.focus {\n    outline: 2px solid #fff;\n    outline-offset: 4px;\n}\nbody.atvp-ui .atvp-full .full-start__background {\n    filter: none !important;\n    -webkit-filter: none !important;\n    opacity: 0;\n    animation: none !important;\n    -webkit-animation: none !important;\n    transition: opacity .24s ease !important;\n}\nbody.atvp-ui .atvp-full .full-start__background.loaded { opacity: .68; }\nbody.atvp-ui .atvp-full .full-start__background.dim { opacity: .13; }\n\n/* Main hero occupies a fixed band. Native rows keep their own scroll geometry. */\nbody.atvp-ui .atvp-home { --atvp-hero-height: 43vh; }\nbody.atvp-ui .atvp-home > .activity__body { height: 100% !important; }\nbody.atvp-ui .atvp-main-scroll {\n    position: absolute !important;\n    top: var(--atvp-hero-height) !important;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    height: calc(100% - var(--atvp-hero-height)) !important;\n}\nbody.atvp-ui .atvp-main-scroll > .scroll__content { padding-top: .85em !important; }\nbody.atvp-ui .atvp-home .items-line { padding-bottom: 1.5em; }\nbody.atvp-ui .atvp-home .items-line__title { font-size: 1.25em; line-height: 1.25; }\nbody.atvp-ui .atvp-home .card__title { font-size: .94em !important; }\nbody.atvp-ui .atvp-home .card__age { font-size: .74em; }\nbody.atvp-ui .atvp-hero {\n    position: absolute;\n    left: 0;\n    top: 0;\n    right: 0;\n    height: var(--atvp-hero-height);\n    overflow: hidden;\n    isolation: isolate;\n    pointer-events: none;\n    z-index: 1;\n    background: linear-gradient(110deg,#111722,#07080b 74%);\n}\nbody.atvp-ui .atvp-hero__art {\n    position: absolute;\n    right: 0;\n    top: 0;\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    object-position: 65% 36%;\n    opacity: 0;\n    transition: opacity .24s ease;\n}\nbody.atvp-ui .atvp-hero__art.atvp-image-visible { opacity: .98; }\nbody.atvp-ui .atvp-hero__shade {\n    position: absolute;\n    top: 0;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    background: linear-gradient(90deg,rgba(7,8,11,.96) 0%,rgba(7,8,11,.72) 30%,rgba(7,8,11,.08) 75%),linear-gradient(0deg,rgb(7,8,11) 0%,rgba(7,8,11,.55) 22%,rgba(7,8,11,0) 62%);\n    z-index: 1;\n}\nbody.atvp-ui .atvp-hero__content {\n    position: absolute;\n    left: 2.25em;\n    right: 34%;\n    bottom: 2.25em;\n    z-index: 2;\n}\nbody.atvp-ui .atvp-hero__eyebrow {\n    color: rgba(190,196,210,.78);\n    text-transform: uppercase;\n    font-size: .62em;\n    font-weight: 600;\n    letter-spacing: .16em;\n    margin-bottom: .8em;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .atvp-hero__eyebrow[hidden] { display: none !important; }\nbody.atvp-ui .atvp-hero__title {\n    color: var(--atvp-primary);\n    font-size: 3.9em;\n    font-weight: 700;\n    line-height: 1.08;\n    letter-spacing: -.04em;\n    max-height: 2.2em;\n    overflow: hidden;\n    overflow-wrap: break-word;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\nbody.atvp-ui .atvp-hero__title,\nbody.atvp-ui .atvp-hero__meta,\nbody.atvp-ui .atvp-hero__overview { text-shadow: 0 1px 2px rgba(0,0,0,.55); }\nbody.atvp-ui .atvp-hero__meta { display: flex; align-items: center; flex-wrap: wrap; color: #d0d2d9; font-size: .75em; line-height: 1.45; margin-top: .9em; }\nbody.atvp-ui .atvp-hero__rating {\n    display: inline-flex;\n    align-items: center;\n    margin-right: .8em;\n    padding: .12em .55em .12em .4em;\n    font-weight: 700;\n    color: #fff;\n    background: rgba(255,255,255,.14);\n    border: 1px solid rgba(255,214,102,.45);\n    border-radius: .4em;\n    text-shadow: none;\n}\nbody.atvp-ui .atvp-hero__rating svg { width: .95em; height: .95em; margin-right: .3em; color: #ffd666; }\nbody.atvp-ui .atvp-hero__rating[hidden] { display: none !important; }\nbody.atvp-ui .atvp-hero__overview {\n    color: #d5d8e1;\n    font-size: .84em;\n    line-height: 1.45;\n    margin-top: .8em;\n    max-width: 35em;\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\nbody.atvp-ui .atvp-hero__overview[hidden] { display: none !important; }\n\n/* Keep two-line titles and actions inside the safe region on smaller TV output. */\n/* Native poster dimensions also need a height budget below the fixed TV header.\n   Pure CSS keeps rows stable without a resize handler or synchronous measuring. */\nbody.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection):not(.card--folder) {\n    width: min(11em, 18.5vh) !important;\n    flex-basis: min(11em, 18.5vh) !important;\n}\n@media (max-height: 720px) {\n    body.atvp-ui .atvp-home { --atvp-hero-height: 43vh; }\n    body.atvp-ui .atvp-hero__title { font-size: 3.45em; }\n    body.atvp-ui .atvp-hero__overview { font-size: .8em; -webkit-line-clamp: 1; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 2.75em !important; }\n    body.atvp-ui .atvp-full .full-start-new__body { gap: 2em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: .9em; }\n}\n@media (max-height: 600px) {\n    body.atvp-ui .atvp-hero__content { left: 2em; right: 36%; }\n    body.atvp-ui .atvp-hero__title { font-size: 3.25em; }\n    body.atvp-ui .atvp-hero__eyebrow { margin-bottom: .65em; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 2.5em !important; }\n}\n\n/* Landscape TV detail view is a cinematic stage rather than a poster/text split.\n   Only the decorative detail-poster column is hidden; catalogue posters, data,\n   action elements and their Controller order are unchanged. */\n@media (min-width: 790px) {\n    /* A plain gradient layer between backdrop and content: no mask, no seam. */\n    body.atvp-ui .atvp-full .layer--wheight { position: relative; isolation: isolate; }\n    body.atvp-ui .atvp-full .layer--wheight:before {\n        content: \"\";\n        position: absolute;\n        top: 0;\n        left: 0;\n        right: 0;\n        height: 92vh;\n        z-index: -1;\n        pointer-events: none;\n        background: linear-gradient(90deg,rgba(7,8,11,.94) 0%,rgba(7,8,11,.62) 38%,rgba(7,8,11,.1) 80%),linear-gradient(180deg,rgba(7,8,11,0) 0%,rgba(7,8,11,0) 46%,rgba(7,8,11,.82) 82%,rgb(7,8,11) 100%);\n    }\n    body.atvp-ui .atvp-full .full-start__background {\n        position: absolute;\n        top: 0;\n        left: 0;\n        right: 0;\n        width: 100%;\n        height: 92vh;\n        object-fit: cover;\n        object-position: 50% 25%;\n        z-index: -2;\n    }\n    body.atvp-ui .atvp-full .full-start__background.loaded { opacity: .94; }\n    body.atvp-ui .atvp-full .full-start__background.dim { opacity: .15; }\n    body.atvp-ui .atvp-full .full-start-new {\n        z-index: 1;\n        border-radius: 0;\n        background: transparent;\n    }\n    body.atvp-ui .atvp-full .full-start-new__body {\n        box-sizing: border-box;\n        min-height: 60vh;\n        padding: 2.6em 2.5em 2.8em;\n        align-items: center;\n        gap: 0;\n    }\n    body.atvp-ui .atvp-full .full-start-new__left { display: none; }\n    body.atvp-ui .atvp-full .full-start-new__right {\n        box-sizing: border-box;\n        flex: 0 1 62%;\n        width: 62%;\n        max-width: 42em;\n        margin: 0;\n        padding: 0;\n    }\n    body.atvp-ui .atvp-full .full-start-new__title {\n        font-size: 4em !important;\n        line-height: 1.02 !important;\n        letter-spacing: -.045em;\n        max-height: 2.1em;\n    }\n    body.atvp-ui .atvp-full .full-start-new__head { font-size: .8em; margin-bottom: .8em; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { font-size: .98em !important; max-height: 1.4em; margin-top: .8em; }\n    body.atvp-ui .atvp-full .full-start-new__rate-line { font-size: .9em; margin: 1em 0 .75em; }\n    body.atvp-ui .atvp-full .full-start-new__details { font-size: .85em; margin: .75em 0 0; }\n    body.atvp-ui .atvp-full .full-start-new__reactions { display: none; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: 1.35em; gap: .65em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button { border-radius: 999px !important; min-height: 3em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons > .button--play { padding-left: 1.3em; padding-right: 1.5em; }\n}\n@media (min-width: 790px) and (max-height: 720px) {\n    body.atvp-ui .atvp-full .full-start-new__body { min-height: 61vh; padding: 2em 2.3em; }\n    body.atvp-ui .atvp-full .full-start-new__right { flex-basis: 67%; width: 67%; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 3.45em !important; }\n    body.atvp-ui .atvp-full .full-start-new__head { margin-bottom: .6em; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { margin-top: .6em; }\n    body.atvp-ui .atvp-full .full-start-new__rate-line { margin: .8em 0 .6em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: 1em; }\n}\n@media (min-width: 790px) and (max-height: 600px) {\n    body.atvp-ui .atvp-full .full-start-new__body { min-height: 63vh; padding: 1.6em 2em; }\n    body.atvp-ui .atvp-full .full-start-new__right { flex-basis: 72%; width: 72%; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 3em !important; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { display: none; }\n}\n\n/* Native animation preference and OS reduced-motion preference are respected. */\n@media (prefers-reduced-motion: reduce) {\n    body.atvp-ui .card,\n    body.atvp-ui .card__view:after,\n    body.atvp-ui .head__action,\n    body.atvp-ui .full-start__button,\n    body.atvp-ui .simple-button,\n    body.atvp-ui .atvp-hero__art,\n    body.atvp-ui .full-start__background { transition: none !important; }\n    body.atvp-ui .card.focus,\n    body.atvp-ui .card.hover,\n    body.atvp-ui .head__action.focus,\n    body.atvp-ui .full-start__button.focus,\n    body.atvp-ui .simple-button.focus { transform: none !important; will-change: auto !important; }\n}\nbody.atvp-ui.no--animation .card,\nbody.atvp-ui.no--animation .card__view:after,\nbody.atvp-ui.no--animation .head__action,\nbody.atvp-ui.no--animation .full-start__button,\nbody.atvp-ui.no--animation .simple-button,\nbody.atvp-ui.no--animation .atvp-hero__art,\nbody.atvp-ui.no--animation .full-start__background { transition: none !important; }\nbody.atvp-ui.no--animation .card.focus,\nbody.atvp-ui.no--animation .card.hover,\nbody.atvp-ui.no--animation .head__action.focus,\nbody.atvp-ui.no--animation .full-start__button.focus,\nbody.atvp-ui.no--animation .simple-button.focus { transform: none !important; will-change: auto !important; }\n\n/* Keep the score and genre list on one baseline, even with long translations. */\nbody.atvp-ui .atvp-hero__meta { flex-wrap: nowrap; }\nbody.atvp-ui .atvp-hero__rating { flex: none; }\nbody.atvp-ui .atvp-hero__facts {\n    min-width: 0;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .atvp-hero__overview { overflow-wrap: break-word; }\n@media (min-aspect-ratio: 19/10), (max-height: 540px) {\n    body.atvp-ui .atvp-hero__content { bottom: 3vh; }\n    body.atvp-ui .atvp-hero__title { font-size: 6vh; }\n    body.atvp-ui .atvp-hero__overview { -webkit-line-clamp: 1; }\n}\n\n/* Store tiles in Lampa 3.5.8: preserve native icons, prices and status flags. */\nbody.atvp-ui .extensions__item--store { background-color: var(--atvp-surface); }\nbody.atvp-ui .extensions__item--store.focus { background-color: #25324a; }\nbody.atvp-ui .extensions__item--store.focus:after { border-color: #f5f5f7; z-index: 1; }\nbody.atvp-ui .extensions__item--store .extensions__item-name { color: var(--atvp-primary); }\n\n/* Pointer users keep the same card geometry as remote users. */\n@media (hover: hover) and (pointer: fine) {\n    body.atvp-ui .card.selector, body.atvp-ui .head__action,\n    body.atvp-ui .items-line__more, body.atvp-ui .full-start__button { cursor: pointer; }\n    body.atvp-ui .atvp-hero__overview { color: #e2e6ee; font-size: .91em; }\n    body.atvp-ui .atvp-hero__meta { font-size: .82em; }\n    body.atvp-ui .atvp-home .card__age { font-size: .8em; color: #adb5c5; }\n}\nbody.atvp-ui .atvp-hero__eyebrow { color: #c2cad8; }\nbody.atvp-ui .atvp-home .card__title { overflow-wrap: anywhere; }";
+    var css = "/*\n * Apple TV-inspired presentation. Native Lampa structure, data and focus order\n * remain authoritative. Focus geometry stays fixed; only opacity fades remain.\n */\n\n/* Shared palette: private variables cannot leak into native Lampa components. */\nbody.atvp-ui {\n    --atvp-bg: #07080b;\n    --atvp-surface: #14161c;\n    --atvp-primary: #f5f5f7;\n    --atvp-secondary: #b5b7c1;\n    --atvp-muted: #90939e;\n    --atvp-line: rgba(255,255,255,0.11);\n    background: var(--atvp-bg) !important;\n    color: var(--atvp-primary) !important;\n}\n\nbody.atvp-ui .background { opacity: .18 !important; filter: none !important; -webkit-filter: none !important; }\n\n/* A stable dark navigation surface is less expensive than live background blur. */\nbody.atvp-ui .head {\n    height: 2.75em !important;\n    background: linear-gradient(180deg,rgba(7,8,11,0.96),rgba(7,8,11,0.77)) !important;\n    border-bottom: 0;\n    backdrop-filter: none !important;\n    -webkit-backdrop-filter: none !important;\n}\nbody.atvp-ui .head__body {\n    box-sizing: border-box;\n    height: 2.75em !important;\n    min-height: 0;\n    padding: .35em 1.65em !important;\n    background: transparent !important;\n}\nbody.atvp-ui .wrap__content { padding-top: 2.75em !important; }\nbody.atvp-ui .wrap__content .atvp-home { height: calc(100vh - 2.75em); max-height: 100%; }\nbody.atvp-ui .head__actions { align-items: center; }\nbody.atvp-ui .head__logo-icon {\n    width: 1.85em;\n    height: 1.85em;\n    position: relative;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    border-radius: .4em;\n    background: transparent;\n}\nbody.atvp-ui .head__logo-icon > img { opacity: 0 !important; }\nbody.atvp-ui .head__logo-icon:after {\n    content: \"TV+\";\n    position: absolute;\n    font-size: .95em;\n    font-weight: 700;\n    letter-spacing: -.06em;\n    color: var(--atvp-primary);\n    pointer-events: none;\n}\nbody.atvp-ui .head__title { font-size: .88em; font-weight: 500; letter-spacing: -.025em; opacity: .6; }\n/* The native clock is intentionally hidden for a quiet Apple TV header. */\nbody.atvp-ui .head__time { display: none !important; }\nbody.atvp-ui .head__action {\n    box-sizing: border-box;\n    width: 2em !important;\n    height: 2em !important;\n    padding: .35em !important;\n    margin-left: .85em !important;\n    border-radius: 50% !important;\n    transition: opacity .12s ease !important;\n}\nbody.atvp-ui .head__action > svg,\nbody.atvp-ui .head__action > img { width: 1.3em !important; height: 1.3em !important; }\nbody.atvp-ui .head__action.open--profile { padding: .18em !important; }\nbody.atvp-ui .head__action.open--profile > img,\nbody.atvp-ui .head__action.open--profile > svg { width: 1.64em !important; height: 1.64em !important; }\nbody.atvp-ui .head__markers { margin: 0 .4em 0 1em; font-size: .8em; }\nbody.atvp-ui .head__action.focus {\n    color: #101115 !important;\n    background: var(--atvp-primary) !important;\n}\n\nbody.atvp-ui .menu,\nbody.atvp-ui .settings__content,\nbody.atvp-ui .selectbox__content,\nbody.atvp-ui .modal__content,\nbody.atvp-ui .context-menu {\n    color: var(--atvp-primary);\n    background: rgba(20,23,30,0.98) !important;\n    border: 1px solid var(--atvp-line);\n    box-shadow: none !important;\n    backdrop-filter: none !important;\n    -webkit-backdrop-filter: none !important;\n}\nbody.atvp-ui .settings__content,\nbody.atvp-ui .selectbox__content,\nbody.atvp-ui .modal__content { border-radius: .9em !important; }\nbody.atvp-ui .menu__item,\nbody.atvp-ui .settings-param,\nbody.atvp-ui .selectbox-item { border-radius: .55em !important; }\nbody.atvp-ui .menu__item.focus,\nbody.atvp-ui .settings-param.focus,\nbody.atvp-ui .selectbox-item.focus {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n}\nbody.atvp-ui .settings-param.focus .settings-param__name,\nbody.atvp-ui .settings-param.focus .settings-param__value,\nbody.atvp-ui .settings-param.focus .settings-param__descr { color: inherit !important; }\n\n/* Native advanced-animation keyframes otherwise bounce the inner poster while\n   navigating the shelf. Keep both levels stationary so Lampa's rail\n   scroller sees exactly the same geometry before and after a focus change. */\nbody.atvp-ui .card,\nbody.atvp-ui .card__view,\nbody.atvp-ui .head__action,\nbody.atvp-ui .menu__item,\nbody.atvp-ui .full-start__button,\nbody.atvp-ui .simple-button {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transform: none !important;\n    -webkit-transform: none !important;\n    will-change: auto !important;\n}\n/* Native advanced-animation also translates the entire activity body on entry.\n   A fixed hero outside that body must not separate from its moving catalogue. */\nbody.atvp-ui .atvp-home > .activity__body,\nbody.atvp-ui .atvp-full > .activity__body {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transform: none !important;\n    -webkit-transform: none !important;\n    transition: none !important;\n}\n\n/* The focus ring fades without resizing a card or repainting a moving shadow. */\nbody.atvp-ui .card {\n    transition: none !important;\n}\nbody.atvp-ui .card__img,\nbody.atvp-ui .card__view,\nbody.atvp-ui .card__filter { border-radius: .6em !important; }\nbody.atvp-ui .card__view { background: #17191f; box-shadow: none !important; transition: none !important; }\nbody.atvp-ui .card.focus,\nbody.atvp-ui .card.hover { z-index: 2; }\nbody.atvp-ui .card .card__view:after {\n    content: \"\";\n    position: absolute;\n    top: -3px !important;\n    left: -3px !important;\n    right: -3px !important;\n    bottom: -3px !important;\n    border: 2px solid #fff !important;\n    border-radius: calc(.6em + 3px) !important;\n    box-shadow: none !important;\n    pointer-events: none;\n    z-index: 3 !important;\n    opacity: 0;\n    transition: opacity .12s ease !important;\n}\nbody.atvp-ui .card.focus .card__view:after,\nbody.atvp-ui .card.hover .card__view:after { opacity: 1; }\nbody.atvp-ui .card__promo { background: linear-gradient(0deg,rgba(7,8,11,.85),rgba(7,8,11,0)) !important; }\nbody.atvp-ui .card__title {\n    color: #e8e9ed;\n    font-size: 1.02em !important;\n    font-weight: 500;\n    letter-spacing: -.015em;\n    line-height: 1.3;\n    -webkit-line-clamp: 2 !important;\n}\nbody.atvp-ui .card.focus .card__title,\nbody.atvp-ui .card.hover .card__title { color: #fff; }\nbody.atvp-ui .card__age { font-size: .82em; color: var(--atvp-muted); }\nbody.atvp-ui .card__vote,\nbody.atvp-ui .card__quality > div,\nbody.atvp-ui .card__type {\n    color: var(--atvp-primary) !important;\n    background: rgba(16,18,23,0.91) !important;\n    border: 1px solid rgba(255,255,255,0.09);\n    border-radius: .3em !important;\n}\nbody.atvp-ui .torrent-item,\nbody.atvp-ui .online-prestige,\nbody.atvp-ui .full-person,\nbody.atvp-ui .full-episode,\nbody.atvp-ui .full-review,\nbody.atvp-ui .tag-count,\nbody.atvp-ui .selector { border-radius: .6em; }\n/* A border inside a rounded, non-interactive layer follows the corners on old TVs. */\nbody.atvp-ui .torrent-item.focus,\nbody.atvp-ui .online-prestige.focus,\nbody.atvp-ui .full-review.focus,\nbody.atvp-ui .tag-count.focus,\nbody.atvp-ui .full-descr__text.focus,\nbody.atvp-ui .items-line__more.focus,\nbody.atvp-ui .simple-keyboard-button.focus,\nbody.atvp-ui .keyboard-key.focus {\n    position: relative;\n    color: #fff !important;\n    background: rgba(255,255,255,.06) !important;\n}\nbody.atvp-ui .torrent-item.focus:after,\nbody.atvp-ui .online-prestige.focus:after,\nbody.atvp-ui .full-review.focus:after,\nbody.atvp-ui .tag-count.focus:after,\nbody.atvp-ui .full-descr__text.focus:after,\nbody.atvp-ui .items-line__more.focus:after,\nbody.atvp-ui .simple-keyboard-button.focus:after,\nbody.atvp-ui .keyboard-key.focus:after {\n    content: \"\";\n    position: absolute;\n    top: 0;\n    right: 0;\n    bottom: 0;\n    left: 0;\n    pointer-events: none;\n    border: 2px solid #fff;\n    border-radius: inherit;\n    box-sizing: border-box;\n}\nbody.atvp-ui .torrent-item.focus *,\nbody.atvp-ui .online-prestige.focus * { color: inherit; }\nbody.atvp-ui .full-person.focus:after,\nbody.atvp-ui .full-episode.focus:after { border-width: 2px !important; border-radius: .9em !important; }\nbody.atvp-ui .full-descr__text { line-height: 1.55; color: #d5d8e1; max-width: 46em; }\nbody.atvp-ui .items-line__more { background: rgba(255,255,255,.1); }\nbody.atvp-ui .items-line__title,\nbody.atvp-ui .category-full__title { font-weight: 600 !important; letter-spacing: -.025em; }\n\n/* Reuse native action elements so remote control and third-party actions survive. */\nbody.atvp-ui .full-start__button,\nbody.atvp-ui .simple-button {\n    border-radius: .65em !important;\n    transition: opacity .12s ease !important;\n    box-shadow: none !important;\n}\nbody.atvp-ui .full-start__button.focus,\nbody.atvp-ui .simple-button.focus {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n}\nbody.atvp-ui .full-start__poster,\nbody.atvp-ui .full-start__img,\nbody.atvp-ui .full-start-new__poster,\nbody.atvp-ui .full-start-new__img { border-radius: .7em !important; }\n\n/* Native detail screen: real poster, real source metadata and a quiet vignette. */\nbody.atvp-ui .atvp-full .full-start-new {\n    position: relative;\n    background: linear-gradient(90deg,rgba(7,8,11,0.85) 0%,rgba(7,8,11,0.64) 49%,rgba(7,8,11,0.16) 100%);\n    border-radius: .85em;\n}\nbody.atvp-ui .atvp-full .full-start-new__body { align-items: center; }\nbody.atvp-ui .atvp-full .full-start-new__right { min-width: 0; }\nbody.atvp-ui .atvp-full .full-start-new__left { margin-right: 2.5em; }\nbody.atvp-ui .full-start-new__title img,\nbody.atvp-ui .atvp-hero__clearlogo {\n    max-width: 100%;\n    max-height: 12vh;\n    object-fit: contain;\n    object-position: left center;\n}\nbody.atvp-ui .atvp-full .full-start-new__poster { border: 1px solid rgba(255,255,255,0.11); box-shadow: none !important; }\nbody.atvp-ui .atvp-full .full-start-new__head {\n    color: #c0c4ce;\n    font-size: .88em;\n    font-weight: 500;\n    letter-spacing: .025em;\n    margin-bottom: .7em;\n}\nbody.atvp-ui .atvp-full .full-start-new__title {\n    font-size: 3.05em !important;\n    font-weight: 700;\n    line-height: 1.08 !important;\n    letter-spacing: -.04em;\n    white-space: normal !important;\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n    overflow-wrap: break-word;\n}\nbody.atvp-ui .atvp-full .full-start-new__tagline {\n    color: #d2d4dc;\n    font-size: 1.03em !important;\n    line-height: 1.4;\n    margin-top: .7em;\n    max-height: 2.8em;\n    overflow: hidden;\n}\nbody.atvp-ui .atvp-full .full-start-new__rate-line {\n    display: flex;\n    align-items: center;\n    flex-wrap: wrap;\n    margin: 1.05em 0 .8em;\n}\n/* IMDb/KP arrive asynchronously. Empty slots are not reserved (that left a\n   hole between TMDB and the age badge): they stay display:none until a real\n   rating arrives and then join the row in place. Only the row's height is\n   fixed, so the details and action buttons below never move. */\nbody.atvp-ui .atvp-full .full-start-new__rate-line { min-height: 2.35em; box-sizing: content-box; }\nbody.atvp-ui .atvp-full .full-start-new__rate-line,\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate,\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate > * {\n    animation: none !important;\n    -webkit-animation: none !important;\n    transition: none !important;\n    opacity: 1 !important;\n}\nbody.atvp-ui .atvp-full .full-start-new__rate-line .full-start__rate {\n    box-sizing: border-box;\n    flex: 0 0 5.8em;\n    width: 5.8em;\n    height: 2.35em;\n    font-variant-numeric: tabular-nums;\n}\nbody.atvp-ui .atvp-full .full-start__rate,\nbody.atvp-ui .atvp-full .full-start__pg,\nbody.atvp-ui .atvp-full .full-start__status {\n    margin: 0 !important;\n    border: 1px solid rgba(255,255,255,0.15);\n    border-radius: .3em;\n    background: rgba(18,21,27,0.85);\n    line-height: 1.2;\n    padding: .3em .5em;\n}\nbody.atvp-ui .atvp-full .full-start__rate > div:first-child { font-weight: 600; }\nbody.atvp-ui .atvp-full .full-start__rate > div + div {\n    color: #b9becb;\n    font-size: .68em;\n    letter-spacing: .045em;\n}\nbody.atvp-ui .atvp-full .full-start__pg,\nbody.atvp-ui .atvp-full .full-start__status { font-size: .8em; letter-spacing: .025em; }\nbody.atvp-ui .atvp-full .tag--quality > div,\nbody.atvp-ui .atvp-full .full-start__quality {\n    border: 1px solid rgba(255,255,255,0.25);\n    border-radius: .3em;\n    padding: .2em .4em;\n    font-weight: 600;\n    letter-spacing: .04em;\n}\nbody.atvp-ui .atvp-full .full-start-new__details {\n    color: #c0c4ce;\n    font-size: .88em;\n    line-height: 1.65;\n    margin: .75em 0;\n}\nbody.atvp-ui .atvp-full .full-start-new__split { opacity: .4; padding: 0 .5em; }\nbody.atvp-ui .atvp-full .full-start-new__reactions { font-size: .82em; opacity: .85; }\nbody.atvp-ui .atvp-full .full-start-new__buttons {\n    display: flex;\n    align-items: center;\n    flex-wrap: wrap;\n    margin-top: 1.2em;\n}\nbody.atvp-ui .atvp-full .full-start-new__rate-line > * {\n    margin: 0 .5em .4em 0 !important;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > * {\n    margin: 0 .65em .5em 0 !important;\n    box-sizing: border-box;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button {\n    flex: 0 0 auto;\n    min-height: 2.85em;\n    max-width: 100%;\n    background: rgba(255,255,255,0.07);\n    border: 1px solid rgba(255,255,255,0.11);\n}\n/* Native Lampa hides every nonfocused action label with display:none. That\n   shrinks Play and expands the next button, pushing all remaining actions on\n   each key press. Reserve every label at all times; native handlers and focus\n   order survive, and text-only third-party actions remain readable. */\nbody.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button > span {\n    display: inline-block !important;\n    max-width: 14em;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .full-start-new__buttons > .selector:not(.focus),\nbody.atvp-ui .full-start-new__buttons > .full-start__button:not(.focus) {\n    color: var(--atvp-primary) !important;\n    background: rgba(255,255,255,.07) !important;\n}\nbody.atvp-ui .full-start-new__buttons > .button--play:not(.focus) {\n    color: var(--atvp-primary) !important;\n    background: rgba(255,255,255,.16) !important;\n    border: 1px solid rgba(255,255,255,.22);\n}\nbody.atvp-ui .full-start-new__buttons > .button--play {\n    font-weight: 600;\n    padding-left: 1.1em;\n    padding-right: 1.25em;\n}\nbody.atvp-ui .atvp-full .full-start-new__buttons > .focus {\n    color: #111318 !important;\n    background: var(--atvp-primary) !important;\n    border-color: transparent !important;\n}\nbody.atvp-ui .full-start-new__buttons > .focus:after { display: none !important; }\nbody.atvp-ui .atvp-full .full-start__background {\n    filter: none !important;\n    -webkit-filter: none !important;\n    opacity: 0;\n    animation: none !important;\n    -webkit-animation: none !important;\n    transition: opacity .24s ease !important;\n}\nbody.atvp-ui .atvp-full .full-start__background.loaded { opacity: .68; }\nbody.atvp-ui .atvp-full .full-start__background.dim { opacity: .13; }\n\n/* Lampa offsets .wrap__content by the 2.75em header. Both edges use the\n   same band inside that remaining viewport, including on font changes. */\nbody.atvp-ui .atvp-home { --atvp-hero-height: 43vh; }\nbody.atvp-ui .atvp-home.atvp-no-hero .atvp-main-scroll {\n    top: 0 !important;\n    height: 100% !important;\n}\nbody.atvp-ui .atvp-home > .activity__body { height: 100% !important; }\nbody.atvp-ui .atvp-main-scroll {\n    position: absolute !important;\n    top: var(--atvp-hero-height) !important;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    height: calc(100% - var(--atvp-hero-height)) !important;\n}\nbody.atvp-ui .atvp-main-scroll > .scroll__content { padding-top: .85em !important; }\nbody.atvp-ui .atvp-home .items-line { padding-bottom: 1.5em; }\nbody.atvp-ui .atvp-home .items-line__title { font-size: 1.25em; line-height: 1.25; }\nbody.atvp-ui .atvp-home .card__title { font-size: .94em !important; overflow-wrap: break-word; }\nbody.atvp-ui .atvp-home .card__age { font-size: .74em; }\nbody.atvp-ui .atvp-hero {\n    position: absolute;\n    left: 0;\n    top: 0;\n    right: 0;\n    height: var(--atvp-hero-height);\n    overflow: hidden;\n    isolation: isolate;\n    pointer-events: none;\n    z-index: 1;\n    background: linear-gradient(110deg,#111722,#07080b 74%);\n}\nbody.atvp-ui .atvp-hero__art {\n    position: absolute;\n    right: 0;\n    top: 0;\n    width: 100%;\n    height: 100%;\n    object-fit: cover;\n    object-position: center 20%;\n    opacity: 0;\n    transition: opacity .24s ease;\n}\nbody.atvp-ui .atvp-hero__art.atvp-image-visible { opacity: .98; }\nbody.atvp-ui .atvp-hero__shade {\n    position: absolute;\n    top: 0;\n    left: 0;\n    right: 0;\n    bottom: 0;\n    background: linear-gradient(0deg,var(--atvp-bg) 0%,rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 52%),\n                linear-gradient(90deg,rgba(7,8,11,.96) 0%,rgba(7,8,11,.72) 35%,rgba(7,8,11,0) 84%);\n    z-index: 1;\n}\nbody.atvp-ui .atvp-hero__content {\n    position: relative;\n    box-sizing: border-box;\n    display: flex;\n    flex-direction: column;\n    justify-content: flex-end;\n    height: 100%;\n    width: 72%;\n    max-width: 66em;\n    padding: 3vh 3.5vw 3.5vh;\n    font-size: calc(1.5vh + .3em);\n    z-index: 2;\n}\nbody.atvp-ui .atvp-hero__content > * { flex: 0 0 auto; min-width: 0; }\nbody.atvp-ui .atvp-hero__eyebrow {\n    color: #c2cad8;\n    text-transform: uppercase;\n    font-size: .72em;\n    font-weight: 600;\n    letter-spacing: .16em;\n    margin-bottom: .8em;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .atvp-hero__eyebrow[hidden] { display: none !important; }\nbody.atvp-ui .atvp-hero__title {\n    color: var(--atvp-primary);\n    font-size: 2.85em;\n    font-weight: 700;\n    line-height: 1.08;\n    letter-spacing: -.04em;\n    overflow: hidden;\n    overflow-wrap: break-word;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\nbody.atvp-ui .atvp-hero__title,\nbody.atvp-ui .atvp-hero__meta,\nbody.atvp-ui .atvp-hero__overview { text-shadow: 0 1px 2px rgba(0,0,0,.55); }\nbody.atvp-ui .atvp-hero__meta { display: flex; align-items: center; flex-wrap: nowrap; color: #d0d2d9; font-size: .75em; line-height: 1.45; margin-top: .9em; }\nbody.atvp-ui .atvp-hero__rating {\n    display: inline-flex;\n    align-items: center;\n    margin-right: .8em;\n    padding: .12em .55em .12em .4em;\n    font-weight: 700;\n    color: #fff;\n    background: rgba(255,255,255,.14);\n    border: 1px solid rgba(255,214,102,.45);\n    border-radius: .4em;\n    text-shadow: none;\n}\nbody.atvp-ui .atvp-hero__rating svg { width: .95em; height: .95em; margin-right: .3em; color: #ffd666; }\nbody.atvp-ui .atvp-hero__rating[hidden] { display: none !important; }\nbody.atvp-ui .atvp-hero__overview {\n    color: #d5d8e1;\n    font-size: .92em;\n    line-height: 1.4;\n    margin-top: .8em;\n    max-width: 35em;\n    overflow: hidden;\n    display: -webkit-box;\n    -webkit-line-clamp: 2;\n    -webkit-box-orient: vertical;\n}\nbody.atvp-ui .atvp-hero__overview[hidden] { display: none !important; }\n\n/* Keep two-line titles and actions inside the safe region on smaller TV output. */\n/* Native poster dimensions also need a height budget below the fixed TV header.\n   Pure CSS keeps rows stable without a resize handler or synchronous measuring. */\nbody.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection):not(.card--folder) {\n    width: 11em !important;\n    max-width: 18.5vh !important;\n    flex-basis: auto !important;\n}\n@media (max-height: 720px) {\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 2.75em !important; }\n    body.atvp-ui .atvp-full .full-start-new__left { margin-right: 2em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: .9em; }\n}\n@media (max-height: 600px) {\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 2.5em !important; }\n}\n\n/* Landscape TV detail view is a cinematic stage rather than a poster/text split.\n   Only the decorative detail-poster column is hidden; catalogue posters, data,\n   action elements and their Controller order are unchanged. */\n@media (min-width: 790px) {\n    /* A plain gradient layer between backdrop and content: no mask, no seam. */\n    body.atvp-ui .atvp-full .layer--wheight { position: relative; isolation: isolate; }\n    body.atvp-ui .atvp-full .layer--wheight:before {\n        content: \"\";\n        position: absolute;\n        top: 0;\n        left: 0;\n        right: 0;\n        height: 92vh;\n        z-index: -1;\n        pointer-events: none;\n        background: linear-gradient(90deg,rgba(7,8,11,.94) 0%,rgba(7,8,11,.62) 38%,rgba(7,8,11,.1) 80%),linear-gradient(180deg,rgba(7,8,11,0) 0%,rgba(7,8,11,0) 46%,rgba(7,8,11,.82) 82%,rgb(7,8,11) 100%);\n    }\n    body.atvp-ui .atvp-full .full-start__background {\n        position: absolute;\n        top: 0;\n        left: 0;\n        right: 0;\n        width: 100%;\n        height: 92vh;\n        object-fit: cover;\n        object-position: 50% 25%;\n        z-index: -2;\n    }\n    body.atvp-ui .atvp-full .full-start__background.loaded { opacity: .94; }\n    body.atvp-ui .atvp-full .full-start__background.dim { opacity: .15; }\n    body.atvp-ui .atvp-full .full-start-new {\n        z-index: 1;\n        border-radius: 0;\n        background: transparent;\n    }\n    body.atvp-ui .atvp-full .full-start-new__body {\n        box-sizing: border-box;\n        min-height: 60vh;\n        padding: 2.6em 2.5em 2.8em;\n        align-items: center;\n\n    }\n    body.atvp-ui .atvp-full .full-start-new__left { display: none; }\n    body.atvp-ui .atvp-full .full-start-new__right {\n        box-sizing: border-box;\n        flex: 0 1 62%;\n        width: 62%;\n        max-width: 42em;\n        margin: 0;\n        padding: 0;\n    }\n    body.atvp-ui .atvp-full .full-start-new__title {\n        font-size: 4em !important;\n        line-height: 1.02 !important;\n        letter-spacing: -.045em;\n    }\n    body.atvp-ui .atvp-full .full-start-new__head { font-size: .8em; margin-bottom: .8em; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { font-size: .98em !important; max-height: 1.4em; margin-top: .8em; }\n    body.atvp-ui .atvp-full .full-start-new__rate-line { font-size: .9em; margin: 1em 0 .75em; }\n    body.atvp-ui .atvp-full .full-start-new__details { font-size: .85em; margin: .75em 0 0; }\n    body.atvp-ui .atvp-full .full-start-new__reactions { display: none; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: 1.35em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons > .full-start__button { border-radius: 999px !important; min-height: 3em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons > .button--play { padding-left: 1.3em; padding-right: 1.5em; }\n}\n@media (min-width: 790px) and (max-height: 720px) {\n    body.atvp-ui .atvp-full .full-start-new__body { min-height: 61vh; padding: 2em 2.3em; }\n    body.atvp-ui .atvp-full .full-start-new__right { flex-basis: 67%; width: 67%; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 3.45em !important; }\n    body.atvp-ui .atvp-full .full-start-new__head { margin-bottom: .6em; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { margin-top: .6em; }\n    body.atvp-ui .atvp-full .full-start-new__rate-line { margin: .8em 0 .6em; }\n    body.atvp-ui .atvp-full .full-start-new__buttons { margin-top: 1em; }\n}\n@media (min-width: 790px) and (max-height: 600px) {\n    body.atvp-ui .atvp-full .full-start-new__body { min-height: 63vh; padding: 1.6em 2em; }\n    body.atvp-ui .atvp-full .full-start-new__right { flex-basis: 72%; width: 72%; }\n    body.atvp-ui .atvp-full .full-start-new__title { font-size: 3em !important; }\n    body.atvp-ui .atvp-full .full-start-new__tagline { display: none; }\n}\n\n/* Native animation preference and OS reduced-motion preference are respected. */\n@media (prefers-reduced-motion: reduce) {\n    body.atvp-ui .card,\n    body.atvp-ui .card__view:after,\n    body.atvp-ui .head__action,\n    body.atvp-ui .full-start__button,\n    body.atvp-ui .simple-button,\n    body.atvp-ui .atvp-hero__art,\n    body.atvp-ui .full-start__background { transition: none !important; }\n    body.atvp-ui .card.focus,\n    body.atvp-ui .card.hover,\n    body.atvp-ui .head__action.focus,\n    body.atvp-ui .full-start__button.focus,\n    body.atvp-ui .simple-button.focus { transform: none !important; will-change: auto !important; }\n}\nbody.atvp-ui.no--animation .card,\nbody.atvp-ui.no--animation .card__view:after,\nbody.atvp-ui.no--animation .head__action,\nbody.atvp-ui.no--animation .full-start__button,\nbody.atvp-ui.no--animation .simple-button,\nbody.atvp-ui.no--animation .atvp-hero__art,\nbody.atvp-ui.no--animation .full-start__background { transition: none !important; }\nbody.atvp-ui.no--animation .card.focus,\nbody.atvp-ui.no--animation .card.hover,\nbody.atvp-ui.no--animation .head__action.focus,\nbody.atvp-ui.no--animation .full-start__button.focus,\nbody.atvp-ui.no--animation .simple-button.focus { transform: none !important; will-change: auto !important; }\n\n/* Keep the score and genre list on one baseline, even with long translations. */\nbody.atvp-ui .atvp-hero__rating { flex: none; }\nbody.atvp-ui .atvp-hero__facts {\n    min-width: 0;\n    white-space: nowrap;\n    overflow: hidden;\n    text-overflow: ellipsis;\n}\nbody.atvp-ui .atvp-hero__overview { overflow-wrap: break-word; }\n@media (min-aspect-ratio: 19/10), (max-height: 540px) {\n    body.atvp-ui .atvp-hero__content { font-size: 2.2vh; }\n}\n@media (max-aspect-ratio: 4/3) {\n    body.atvp-ui .atvp-hero__content { width: 93%; }\n}\n\n/* Store tiles in Lampa 3.5.8: preserve native icons, prices and status flags. */\nbody.atvp-ui .extensions__item--store { background-color: var(--atvp-surface); }\nbody.atvp-ui .extensions__item--store.focus { background-color: #25324a; }\nbody.atvp-ui .extensions__item--store.focus:after { border-color: #f5f5f7; z-index: 1; }\nbody.atvp-ui .extensions__item--store .extensions__item-name { color: var(--atvp-primary); }\n\n/* Pointer users keep the same card geometry as remote users. */\n@media (hover: hover) and (pointer: fine) {\n    body.atvp-ui .card.selector, body.atvp-ui .head__action,\n    body.atvp-ui .items-line__more, body.atvp-ui .full-start__button { cursor: pointer; }\n    body.atvp-ui .atvp-home .card__age { font-size: .8em; color: #adb5c5; }\n}";
 
     var WORDS = {
         ru: { movie: 'Фильм', tv: 'Сериал' },
@@ -120,11 +121,30 @@
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var STAR_PATH = 'M12 2.6l2.83 6.08 6.67.78-4.93 4.56 1.31 6.58L12 17.3l-5.88 3.3 1.31-6.58L2.5 9.46l6.67-.78z';
 
+    // WeakSet is missing on some older TV engines. The fallback is cleared
+    // on detach and pruned when a shelf releases its cards.
+    function nodeSet() {
+        if (window.WeakSet) return new window.WeakSet();
+        var nodes = [];
+        return {
+            has: function (node) { return nodes.indexOf(node) !== -1; },
+            add: function (node) { if (!this.has(node)) nodes.push(node); },
+            'delete': function (node) {
+                var i = nodes.indexOf(node);
+                if (i !== -1) nodes.splice(i, 1);
+            }
+        };
+    }
     function element(value) {
         return value && (value.nodeType === 1 ? value : value[0] && value[0].nodeType === 1 ? value[0] : null);
     }
     function closest(node, selector) {
-        return node && node.nodeType === 1 && node.closest ? node.closest(selector) : null;
+        while (node && node.nodeType === 1) {
+            var match = node.matches || node.webkitMatchesSelector;
+            if (match && match.call(node, selector)) return node;
+            node = node.parentNode;
+        }
+        return null;
     }
     function make(tag, className, text) {
         var node = document.createElement(tag);
@@ -180,7 +200,7 @@
     function clearCardEvents() {
         state.boundCards.forEach(unbindCard);
         state.boundCards = [];
-        state.boundCardSet = new WeakSet();
+        state.boundCardSet = nodeSet();
         cancelPaint(state.keyTimer);
         cancelPaint(state.rowTimer);
         state.keyTimer = state.rowTimer = 0;
@@ -223,34 +243,11 @@
         state.imageURL = state.loadedImageURL;
         state.imageSettled = false;
     }
-    function cancelPosterRetire() {
-        window.clearTimeout(state.posterTimer);
-        state.posterTimer = 0;
-    }
-    function hidePoster() {
-        cancelPosterRetire();
-        if (!state.refs) return;
-        state.refs.poster.classList.remove('atvp-image-visible');
-        state.refs.poster.style.visibility = 'hidden';
-    }
-    // The poster copy stays opaque under the fading backdrop and leaves the
-    // compositor once the backdrop is fully visible (one timer, never a loop).
-    function retirePoster(immediate) {
-        cancelPosterRetire();
-        if (!state.refs) return;
-        if (immediate || state.refs.poster.style.visibility === 'hidden') { hidePoster(); return; }
-        state.posterTimer = window.setTimeout(function () {
-            state.posterTimer = 0;
-            hidePoster();
-        }, POSTER_RETIRE_MS);
-    }
     function showSlot(slot) {
         var image = state.refs.images[slot];
-        var alreadyShown = image.style.visibility === 'visible' && image.classList.contains('atvp-image-visible');
         state.refs.images[1 - slot].classList.remove('atvp-image-visible');
         image.style.visibility = 'visible';
         image.classList.add('atvp-image-visible');
-        retirePoster(alreadyShown);
     }
     function hideSlots() {
         state.refs.images.forEach(function (image) {
@@ -260,7 +257,6 @@
     }
     function disconnectCard() {
         if (state.cardObserver) state.cardObserver.disconnect();
-        if (state.observedCard) state.observedCard.removeEventListener('load', focusedCardChange, true);
         state.observedCard = null;
     }
     function focusedCardChange() {
@@ -277,7 +273,6 @@
             if (!state.cardObserver) state.cardObserver = new MutationObserver(focusedCardChange);
             state.cardObserver.observe(card, { childList: true, subtree: true, characterData: true });
         }
-        card.addEventListener('load', focusedCardChange, true);
     }
     function disconnectHome() {
         window.clearTimeout(state.alignTimer);
@@ -289,31 +284,31 @@
         if (state.homeObserver) state.homeObserver.disconnect();
         state.homeObserverRoot = null;
         state.homeObserverMode = '';
-        state.rowBodies = new WeakSet();
+        state.rowBodies = nodeSet();
         state.rowCount = 0;
     }
     function detachHome() {
         clearFocus();
         clearCardEvents();
         cancelImage();
-        cancelPosterRetire();
         disconnectCard();
         disconnectHome();
-        if (state.root) state.root.classList.remove('atvp-home');
+        state.cardObserver = state.homeObserver = null;
+        if (state.root) {
+            state.root.classList.remove('atvp-home');
+            state.root.classList.remove('atvp-no-hero');
+        }
         if (state.scroll) state.scroll.classList.remove('atvp-main-scroll');
         if (state.refs) state.refs.images.forEach(function (image) {
             image.onload = image.onerror = null;
             image.removeAttribute('src');
         });
-        if (state.refs && state.refs.poster) state.refs.poster.width = state.refs.poster.height = 0;
         if (state.hero && state.hero.parentNode) state.hero.parentNode.removeChild(state.hero);
         state.root = state.scroll = state.hero = state.refs = state.currentCard = null;
         state.homeActive = false;
         state.imageURL = state.loadedImageURL = state.heroSignature = '';
         state.failedImageURL = '';
         state.imageRetryAfter = 0;
-        state.posterCard = null;
-        state.posterURL = '';
     }
     function suspendHome() {
         if (!state.homeActive) return;
@@ -325,10 +320,6 @@
         cancelImage();
         disconnectCard();
         disconnectHome();
-        // Finish a pending poster hand-off now: no timer survives the slide.
-        if (state.refs && state.loadedImageURL && state.loadedImageURL === state.imageURL &&
-            state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
-        else cancelPosterRetire();
         // The next activation must re-evaluate the selected card from scratch.
         state.currentCard = null;
     }
@@ -336,13 +327,6 @@
         var hero = make('section', 'atvp-hero');
         hero.setAttribute('aria-hidden', 'true');
         hero.setAttribute('data-atvp-hero', 'true');
-        // One reused, bounded surface copies already decoded native poster
-        // pixels. It issues no URL request, CORS readback or full-size preload.
-        var poster = make('canvas', 'atvp-hero__art atvp-hero__poster');
-        poster.width = 640;
-        poster.height = 360;
-        poster.style.visibility = 'hidden';
-        hero.appendChild(poster);
         var images = [make('img', 'atvp-hero__art'), make('img', 'atvp-hero__art')];
         images.forEach(function (image) {
             image.alt = '';
@@ -379,7 +363,7 @@
         state.scroll = scroll;
         state.hero = hero;
         state.refs = {
-            images: images, poster: poster, eyebrow: eyebrow, title: title, meta: meta,
+            images: images, eyebrow: eyebrow, title: title, meta: meta,
             rating: rating, ratingValue: ratingValue, facts: facts, overview: overview
         };
         // A new DOM must be populated even when the previously selected title
@@ -401,62 +385,11 @@
         var url = '';
         var size = heroSize();
         try {
-            if (data.backdrop_path && window.Lampa && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, size);
-            else if (data.background_image) url = data.background_image;
+            if (!data.backdrop_path || data.backdrop_path === data.poster_path) return '';
+            if (window.Lampa && Lampa.Api && Lampa.Api.img) url = Lampa.Api.img(data.backdrop_path, size);
+            else if (/^https?:\/\//i.test(data.backdrop_path)) url = data.backdrop_path;
         } catch (ignore) { url = ''; }
-        // Without a real backdrop the decoded native poster is the artwork:
-        // never request the same poster again under another size.
         return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\/+/, '/t/p/' + size + '/') : '';
-    }
-    function posterSource(card) {
-        var image = card.querySelector('.card__img');
-        var url = image && (image.currentSrc || (image.getAttribute('src') && image.src));
-        var valid = image && image.complete && image.naturalWidth >= 64 && image.naturalHeight >= 64 &&
-            url && !/^(?:data:)|img_(?:load|broken)|placeholder|transparent|\.svg(?:[?#]|$)/i.test(url);
-        return valid ? { image: image, url: url } : null;
-    }
-    function showNativePoster(card) {
-        var canvas = state.refs.poster;
-        var source = posterSource(card);
-        cancelPosterRetire();
-        if (!source) {
-            canvas.classList.remove('atvp-image-visible');
-            canvas.style.visibility = 'hidden';
-            state.posterCard = null;
-            state.posterURL = '';
-            return false;
-        }
-        if (state.posterCard !== card || state.posterURL !== source.url) {
-            canvas.classList.remove('atvp-image-visible');
-            canvas.style.visibility = 'hidden';
-            try {
-                var context = canvas.getContext('2d');
-                if (!context) return false;
-                var image = source.image;
-                var iw = image.naturalWidth, ih = image.naturalHeight;
-                // object-fit: cover for any source proportion (portrait poster,
-                // square artwork or a 16:9 wide card) without distortion.
-                var scale = Math.max(canvas.width / iw, canvas.height / ih);
-                var sw = Math.min(iw, canvas.width / scale);
-                var sh = Math.min(ih, canvas.height / scale);
-                var sx = (iw - sw) / 2;
-                // Portrait key art keeps faces/titles from its upper third.
-                var sy = (ih - sh) * (ih > iw * 1.1 ? 0.3 : 0.5);
-                context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-                state.posterCard = card;
-                state.posterURL = source.url;
-                state.stats.posterCopies++;
-            } catch (ignore) {
-                canvas.classList.remove('atvp-image-visible');
-                canvas.style.visibility = 'hidden';
-                state.posterCard = null;
-                state.posterURL = '';
-                return false;
-            }
-        }
-        canvas.style.visibility = 'visible';
-        canvas.classList.add('atvp-image-visible');
-        return true;
     }
     function updateImage(card) {
         state.imageTimer = 0;
@@ -475,8 +408,6 @@
             state.imageURL = '';
             state.imageSettled = true;
             hideSlots();
-            // The poster copy is the stage; refresh it in case it decoded late.
-            showNativePoster(card);
             return;
         }
         // A failed request can be retried on a later focus/load/activity event,
@@ -491,6 +422,10 @@
         image.classList.remove('atvp-image-visible');
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
+            if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
+                image.onerror();
+                return;
+            }
             image.onload = image.onerror = null;
             state.requestedImage = null;
             state.imageSlot = nextSlot;
@@ -504,6 +439,7 @@
             if (state.destroyed || state.imageRequestID !== requestID) return;
             image.classList.remove('atvp-image-visible');
             image.onload = image.onerror = null;
+            image.removeAttribute('src');
             state.requestedImage = null;
             state.imageURL = '';
             state.imageSettled = true;
@@ -550,12 +486,9 @@
         if (state.currentCard !== card) state.imageSettled = false;
         state.currentCard = card;
         observeCard(card);
-        // The current film's native poster fills the stage immediately while
-        // its correct backdrop loads; another film's pixels never linger.
         var desiredArtwork = artwork(data);
         if (!desiredArtwork || desiredArtwork !== state.loadedImageURL) {
             hideSlots();
-            showNativePoster(card);
         } else showSlot(state.imageSlot);
         var series = isSeries(data, card);
         var date = String(data.release_date || data.first_air_date || data.year || '');
@@ -642,7 +575,8 @@
     }
     function meaningfulInsert(node) {
         if (!node || node.nodeType !== 1 || node.hasAttribute('data-atvp-hero')) return false;
-        return (node.matches && node.matches('.card,.scroll,.activity__body,.items-line')) || !!node.querySelector('.card,.scroll');
+        var match = node.matches || node.webkitMatchesSelector;
+        return (match && match.call(node, '.card,.scroll,.activity__body,.items-line')) || !!node.querySelector('.card,.scroll');
     }
     function homeMutations(records) {
         if (state.destroyed || document.hidden) return;
@@ -687,7 +621,7 @@
         if (state.homeObserver) state.homeObserver.disconnect();
         window.clearTimeout(state.homeBootstrapTimer);
         state.homeBootstrapTimer = 0;
-        state.rowBodies = new WeakSet();
+        state.rowBodies = nodeSet();
         state.rowCount = 0;
         state.homeObserverRoot = root;
         state.homeObserverMode = mode;
@@ -731,17 +665,81 @@
         else state.activityObserver = new MutationObserver(function (records) {
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|full)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|full)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
             })) scheduleRefresh();
         });
         var activities = mount.querySelectorAll('.activity');
         for (var i = 0; i < activities.length; i++) state.activityObserver.observe(activities[i], { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     }
+    function enabled(value) {
+        return value !== false && value !== 'false' && value !== '0' && value !== 0;
+    }
+    function changeHero(value) {
+        if (state.destroyed) return;
+        var on = enabled(value);
+        if (on === state.heroEnabled) return;
+        state.heroEnabled = on;
+        cancelRefresh();
+        detachHome();
+        refresh();
+    }
+    function registerSettings() {
+        var app = window.Lampa;
+        if (!app) return;
+        if (app.Storage && app.Storage.get && state.storage !== app.Storage) {
+            try {
+                state.heroEnabled = enabled(app.Storage.get(HERO_KEY, true));
+                state.storage = app.Storage;
+            } catch (ignore) { /* retry when Lampa is ready */ }
+        }
+        var api = app.SettingsApi;
+        if (!api || !api.addParam || state.settings) return;
+        // Older versions lack removeParam. Keep a single dispatcher per API,
+        // with no references to a previous instance after destroy().
+        var bridge = window.__atvp_settings;
+        if (!bridge || bridge.api !== api) {
+            bridge = { api: api, change: null };
+            var field = {
+                component: 'interface',
+                param: { name: HERO_KEY, type: 'trigger', 'default': true },
+                field: { name: 'Верхний баннер (Hero)', description: 'Горизонт · информация о выбранном фильме на главной' },
+                onChange: function (value) {
+                    // SettingsApi persists trigger values before onChange.
+                    if (bridge.change) bridge.change(value);
+                }
+            };
+            try { api.addParam(field); } catch (ignore) { return; }
+            bridge.field = field;
+            window.__atvp_settings = bridge;
+        }
+        bridge.change = changeHero;
+        state.settings = bridge;
+    }
+    function releaseSettings() {
+        var bridge = state.settings;
+        if (!bridge || bridge.change !== changeHero) return;
+        bridge.change = null;
+        state.settings = state.storage = null;
+        if (bridge.api.getParam) {
+            var fields = bridge.api.getParam('interface');
+            var index = fields && fields.indexOf ? fields.indexOf(bridge.field) : -1;
+            if (index >= 0) {
+                fields.splice(index, 1);
+                window.__atvp_settings = null;
+            }
+        }
+    }
     function hookLampa() {
+        registerSettings();
         var jq = jquery();
-        if (jq && !state.jqueryBound) {
+        if (!state.heroEnabled && state.jqueryBound) {
+            state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
+            state.jqueryBound = false;
+            state.jquery = null;
+        }
+        if (state.heroEnabled && jq && !state.jqueryBound) {
             jq(document).on('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
             state.jqueryBound = true;
             state.jquery = jq;
@@ -769,7 +767,7 @@
         }
         bridge.version = 3;
         bridge.callback = activityEvent;
-        bridge.lineCallback = lineEvent;
+        bridge.lineCallback = state.heroEnabled ? lineEvent : null;
     }
     function activityEvent(event) {
         if (state.destroyed || document.hidden) return;
@@ -795,7 +793,7 @@
         if (!card) return;
         var url = artwork(cardData(card));
         if (url && url === state.loadedImageURL) showSlot(state.imageSlot);
-        else { hideSlots(); showNativePoster(card); }
+        else hideSlots();
     }
     // Cached activities can restore a Y offset measured before the hero
     // existed. Wait for native transitions and only repair clipped focus.
@@ -827,7 +825,14 @@
         hookLampa();
         var active = activeActivity();
         var root = active && active.root;
-        observeActivities(root);
+        // Activity events alone suffice when all banner work is disabled.
+        // Retain the navigation fallback only for hosts without a listener API.
+        if (state.heroEnabled || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
+        else if (state.mountObserver || state.activityObserver) {
+            if (state.mountObserver) state.mountObserver.disconnect();
+            if (state.activityObserver) state.activityObserver.disconnect();
+            state.mount = state.mountObserver = state.activityObserver = null;
+        }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
@@ -838,21 +843,30 @@
         }
         if (!active || active.component !== 'main' || !root) {
             if (state.root) {
-                if (!state.root.isConnected) detachHome();
+                if (!document.documentElement.contains(state.root)) detachHome();
                 else suspendHome();
             }
-            if (!active && state.bootstrapAttempts++ < 30) state.bootstrapTimer = window.setTimeout(function () {
+            if (!active && (state.heroEnabled || !state.settings) && state.bootstrapAttempts++ < 30) state.bootstrapTimer = window.setTimeout(function () {
                 state.bootstrapTimer = 0;
                 scheduleRefresh();
             }, 500);
             return;
         }
-        if (state.root !== root) {
+        var scroll = root.querySelector('.activity__body .scroll');
+        if (!state.heroEnabled) {
+            if (state.hero || state.root !== root || state.scroll !== scroll) detachHome();
+            state.root = root;
+            state.scroll = scroll;
+            root.classList.add('atvp-home');
+            root.classList.add('atvp-no-hero');
+            if (scroll) scroll.classList.add('atvp-main-scroll');
+            return;
+        }
+        if (state.root !== root || root.classList.contains('atvp-no-hero')) {
             detachHome();
             state.root = root;
             observeHome(root, true);
         }
-        var scroll = root.querySelector('.activity__body .scroll');
         var firstCard = root.querySelector('.card');
         if (!scroll || !firstCard) {
             // A source reload can empty the row before the next batch arrives.
@@ -894,10 +908,6 @@
             cancelImage();
             disconnectCard();
             disconnectHome();
-            // Settle the stage before sleeping: a half-finished poster hand-off
-            // must not leave both layers (or neither) when the user returns.
-            if (state.refs && state.loadedImageURL && state.refs.images[state.imageSlot].classList.contains('atvp-image-visible')) hidePoster();
-            else cancelPosterRetire();
             [state.mountObserver, state.activityObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
             state.mount = null;
         }
@@ -910,6 +920,7 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
+        releaseSettings();
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
         detachHome();
