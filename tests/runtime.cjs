@@ -165,12 +165,13 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     await sleep(20);
     assert.ok(nativeBg.classList.contains('atvp-pending'));
     decoded();await sleep(20);
+    assert.equal(t.w.__apple_tv_plus_ui.pendingTimer,0);
     assert.ok(!nativeBg.classList.contains('atvp-pending'));
     await sleep(360);
     assert.equal(full.querySelector('.atvp-bridge'),null);
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
-    warm[1].onload(); assert.equal(warm.length,3);
+    assert.equal(warm[1].onload,null);assert.equal(warm[2].onerror,null);assert.equal(warm[1].src,'');assert.equal(warm.length,3);
     assert.ok(full.classList.contains('atvp-full'), 'outgoing detail keeps geometry through native fade');
     assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
     t.activities.current = { component: 'full', el: full }; t.w.__apple_tv_plus_ui.refresh(); await sleep(40);
@@ -267,7 +268,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.5','1.5.6'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.6','1.5.7'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -321,6 +322,36 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.requests.length,beforeBack+1);
     assert.equal(t.requests[beforeBack],t.requests[beforeBack-1]);
     u.destroy();t.dom.window.close();
+    for(const registry of [null,undefined,{},Object.freeze([]),Object.seal([1]),'throws']){
+        const g=setup(1280), api=g.w.Lampa.SettingsApi;
+        let attempts=0;
+        api.addParam=f=>{
+            if(f.param.name==='atvp_perf_mode'){attempts++;throw Error('unsupported select')}
+            g.fields.push(f);
+        };
+        api.getParam=()=>{
+            if(registry==='throws')throw Error('unavailable');
+            return Array.isArray(registry)?(Object.isFrozen(registry)?Object.freeze(g.fields):Object.seal(g.fields)):registry;
+        };
+        g.load();await sleep(50);
+        const ui=g.w.__apple_tv_plus_ui;
+        ui.refresh();await sleep(45);
+        assert.equal(attempts,1);
+        g.fields[0].onChange('false');assert.equal(ui.heroEnabled,false);
+        ui.destroy();assert.equal(g.w.__atvp_noshots_compat,null);
+        g.dom.window.close();
+    }
+    const g=setup(1280);
+    const timer=g.w.setTimeout.bind(g.w);
+    g.w.setTimeout=(fn,ms)=>timer(fn,ms===4000?70:ms);
+    const stale=g.activity('full','<div class="activity__body"><img class="full-start__background"></div>');
+    stale.classList.add('activity--load');
+    g.activities.current={component:'full',id:42,el:stale};
+    g.load();await sleep(60);
+    stale.classList.remove('activity--load');await sleep(20);
+    assert.ok(stale.querySelector('.atvp-pending'));
+    await sleep(100);assert.equal(stale.querySelector('.atvp-pending'),null);
+    g.w.__apple_tv_plus_ui.destroy();g.dom.window.close();
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

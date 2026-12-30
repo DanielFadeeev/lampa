@@ -11,7 +11,7 @@
         window.__atvp_noshots_compat.check();
         return;
     }
-    var state = { version: 1, repairs: 0, panel: null, rawRender: null, lastChecked: null, bound: false };
+    var state = { version: 2, destroyed: false, repairs: 0, panel: null, rawRender: null, lastChecked: null, bound: false };
     window.__atvp_noshots_compat = state;
 
     function validPanel(panel) {
@@ -20,6 +20,7 @@
     }
     function getter() { return state.panel; }
     function check() {
+        if (state.destroyed) return;
         var lampa = window.Lampa;
         var api = lampa && lampa.PlayerPanel;
         if (!api || typeof api.render !== 'function' || api.render === getter) return;
@@ -36,17 +37,21 @@
         var panel;
         try { panel = raw.call(api); } catch (ignore) { return; }
         if (!validPanel(panel)) return;
+        state.api = api;
         state.panel = panel;
         state.rawRender = raw;
         api.render = getter;
         if (!state.initPatched && typeof api.init === 'function') {
             var initialize = api.init;
-            api.init = function () {
+            state.initialize = initialize;
+            api.init = state.initWrapper = function () {
                 var result = initialize.apply(this, arguments);
                 // Normal playback keeps the native panel. An explicit native
                 // reinitialization may replace it, so refresh the captured DOM.
-                var updated = state.rawRender.call(api);
-                if (validPanel(updated)) state.panel = updated;
+                try {
+                    var updated = state.rawRender && state.rawRender.call(api);
+                    if (validPanel(updated)) state.panel = updated;
+                } catch (ignore) { /* The native init result still stands. */ }
                 return result;
             };
             state.initPatched = true;
@@ -60,8 +65,33 @@
         state.bound = true;
         // Load ordering can differ. Event-driven rechecks only inspect a new
         // render function identity; there is no polling, observer or new timer.
-        lampa.Listener.follow('app,activity,player', check);
+        state.listener = lampa.Listener;
+        state.subscription = state.listener.follow('app,activity,player', check);
     }
-    state.check = function () { bind(); check(); };
+    state.check = function () { if (!state.destroyed) { bind(); check(); } };
+    state.destroy = function () {
+        if (state.destroyed) return;
+        state.destroyed = true;
+        var listener = state.listener;
+        var handle = state.subscription;
+        if (listener && typeof listener.remove === 'function') {
+            ['app', 'activity', 'player'].forEach(function (name) {
+                try { listener.remove(name, check); } catch (ignore) {}
+            });
+        } else if (handle && handle !== listener) {
+            try {
+                if (typeof handle === 'function') handle();
+                else if (typeof handle.unsubscribe === 'function') handle.unsubscribe();
+            } catch (ignore) {}
+        }
+        var api = state.api;
+        if (api && api.render === getter) api.render = state.rawRender;
+        if (api && state.initWrapper && api.init === state.initWrapper) api.init = state.initialize;
+        state.bound = state.initPatched = false;
+        state.listener = state.subscription = state.api = state.initialize = state.initWrapper = null;
+        state.rawRender = state.panel = state.lastChecked = null;
+        state.repairs = 0;
+        if (window.__atvp_noshots_compat === state) window.__atvp_noshots_compat = null;
+    };
     state.check();
 })();

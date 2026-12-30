@@ -1,7 +1,7 @@
 /*
- * Horizon theme for Lampa 1.5.5 — Android TV / low-paint edition.
- * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
- * controller replacement, fabricated media capabilities or external dependencies.
+ * Горизонт (Horizon) theme for Lampa 1.5.6 — Android TV / low-paint edition.
+ * No storage writes, telemetry or external dependencies. No Shots compatibility
+ * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
  * templates/full/start_new.js, templates/items/line.js,
  * interaction/items/line/module/items.js and components/full.js
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.5';
+    var VERSION = '1.5.6';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -27,6 +27,8 @@
         }
     }
 
+    /* ATVP_COMPAT */
+    var compat = window.__atvp_noshots_compat;
     var state = {
         heroEnabled: true, perfMode: null, light: false, frames: [], settings: null, storage: null,
         version: VERSION, destroyed: false, started: false,
@@ -35,7 +37,7 @@
         resumeURL: '', imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
         refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
-        alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
+        coverTimer: 0, pendingTimer: 0, warmImages: [], alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
         homeObserverRoot: null, homeObserverMode: '', rowBodies: nodeSet(), rowCount: 0,
         homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: nodeSet(),
@@ -166,6 +168,7 @@
     }
     function cancelImage() {
         window.clearTimeout(state.coverTimer);
+        state.coverTimer = 0;
         state.imageRequestID++;
         if (state.requestedImage) {
             state.requestedImage.onload = state.requestedImage.onerror = null;
@@ -222,6 +225,7 @@
     }
     function showSlot(slot) {
         window.clearTimeout(state.coverTimer);
+        state.coverTimer = 0;
         state.refs.cover.hidden = true;
         var image = state.refs.images[slot];
         // Keep the whole source inside the banner. CSS recomputes the fit
@@ -446,7 +450,7 @@
         state.requestedImage = image;
         image.classList.remove('atvp-image-visible');
         var smaller = url.replace('/t/p/w1280/', '/t/p/w780/');
-        state.coverTimer = window.setTimeout(function () { showCover(card); }, 1100);
+        state.coverTimer = window.setTimeout(function () { state.coverTimer = 0; showCover(card); }, 1100);
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
             if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
@@ -474,6 +478,7 @@
                 return;
             }
             window.clearTimeout(state.coverTimer);
+            state.coverTimer = 0;
             hideSlots();
             showCover(card);
             image.classList.remove('atvp-image-visible');
@@ -507,7 +512,7 @@
                 if (tmdb && typeof tmdb.getGenresNameFromIds === 'function') names = tmdb.getGenresNameFromIds(series ? 'tv' : 'movie', data.genre_ids) || [];
             }
         } catch (ignore) { names = []; }
-        if (!Array.isArray(names)) return [];
+        if (Object.prototype.toString.call(names) !== '[object Array]') return [];
         return names.map(clean).filter(Boolean).slice(0, 2);
     }
     function shelfTitle(card) {
@@ -807,15 +812,15 @@
             bridge.field = field;
             window.__atvp_settings = bridge;
         }
-        if (!bridge.perf) {
+        if (!bridge.perf && !bridge.perfAttempted) {
+            bridge.perfAttempted = true;
             var perf = {
                 component: 'interface',
                 param: { name: PERF_KEY, type: 'select', values: { auto: 'Авто', standard: 'Стандарт', light: 'Лёгкий' }, 'default': 'auto' },
                 field: { name: 'Режим производительности', description: 'Горизонт · Авто подбирает качество фона и плавность переходов для устройства' },
                 onChange: function (value) { if (bridge.changePerf) bridge.changePerf(value); }
             };
-            try { api.addParam(perf); } catch (ignore) { return; }
-            bridge.perf = perf;
+            try { api.addParam(perf); bridge.perf = perf; } catch (ignore) { /* Hero remains available. */ }
         }
         bridge.changePerf = changePerf;
         bridge.change = changeHero;
@@ -826,16 +831,17 @@
         if (!bridge || bridge.change !== changeHero) return;
         bridge.change = bridge.changePerf = null;
         state.settings = state.storage = null;
-        if (bridge.api.getParam) {
-            var fields = bridge.api.getParam('interface');
-            var index = fields && fields.indexOf ? fields.indexOf(bridge.field) : -1;
-            if (index >= 0) {
-                fields.splice(index, 1);
-                var other = fields.indexOf(bridge.perf);
-                if (other >= 0) fields.splice(other, 1);
-                window.__atvp_settings = null;
-            }
-        }
+        try {
+            var fields = bridge.api.getParam && bridge.api.getParam('interface');
+            if (Object.prototype.toString.call(fields) !== '[object Array]' ||
+                (Object.isFrozen && Object.isFrozen(fields))) return;
+            var index = fields.indexOf(bridge.field);
+            if (index < 0) return;
+            var other = bridge.perf ? fields.indexOf(bridge.perf) : -1;
+            if (other >= 0) fields.splice(other, 1);
+            fields.splice(fields.indexOf(bridge.field), 1);
+            window.__atvp_settings = null;
+        } catch (ignore) { /* Read-only registries retain the inert dispatcher. */ }
     }
     function bindHeroInput(on) {
         if (!!state.inputBound === on) return;
@@ -925,7 +931,7 @@
         if (state.destroyed || !state.homeActive || document.hidden || !state.scroll) return;
         var card = state.scroll.querySelector('.card.focus');
         var line = closest(card, '.items-line');
-        if (!line || !line.parentNode.classList.contains('scroll__body')) return;
+        if (!line || !line.parentNode || !line.parentNode.classList || !line.parentNode.classList.contains('scroll__body')) return;
         var rect = (card.querySelector('.card__view') || card).getBoundingClientRect();
         var box = state.scroll.getBoundingClientRect();
         if (!rect.height || !box.height || (rect.top >= box.top - 2 && rect.bottom <= box.bottom + 2)) return;
@@ -941,7 +947,16 @@
     }
     function stopWarmup() {
         window.clearTimeout(state.warmTimer);
+        state.warmTimer = 0;
         state.warmQueue = null;
+        state.warmImages.forEach(function (image) {
+            image.onload = image.onerror = null;
+            try {
+                if (image.removeAttribute) image.removeAttribute('src');
+                else image.src = '';
+            } catch (ignore) {}
+        });
+        state.warmImages.length = 0;
     }
     function warmDetail(event) {
         if (state.light || state.destroyed || document.hidden || !event || event.type !== 'complite' ||
@@ -978,8 +993,11 @@
             var image = new Image();
             image.decoding = 'async';
             image.fetchPriority = 'low';
+            state.warmImages.push(image);
             image.onload = image.onerror = function () {
                 image.onload = image.onerror = null;
+                var index = state.warmImages.indexOf(image);
+                if (index >= 0) state.warmImages.splice(index, 1);
                 next();
             };
             image.src = queue.shift();
@@ -987,6 +1005,8 @@
         state.warmTimer = window.setTimeout(function () { next(); next(); }, 180);
     }
     function releaseBridge() {
+        window.clearTimeout(state.pendingTimer);
+        state.pendingTimer = 0;
         window.clearTimeout(state.bridgeTimer);
         if (state.bridgeObserver) state.bridgeObserver.disconnect();
         if (state.bridge && state.bridge.parentNode) state.bridge.parentNode.removeChild(state.bridge);
@@ -1009,6 +1029,8 @@
         var decoding = false;
         function reveal() {
             if (state.pendingBg !== bg || state.fullRoot !== root) return;
+            window.clearTimeout(state.pendingTimer);
+            state.pendingTimer = 0;
             state.bridgeObserver.disconnect();
             bg.classList.remove('atvp-pending');
             state.pendingBg = null;
@@ -1028,6 +1050,8 @@
             }
             reveal();
         }
+        // A third-party skin may never signal readiness or finish decode.
+        state.pendingTimer = window.setTimeout(reveal, 4000);
         state.bridgeObserver = new window.MutationObserver(check);
         state.bridgeObserver.observe(bg, { attributes: true, attributeFilter: ['class', 'src'] });
         check();
@@ -1206,6 +1230,7 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
+        if (compat && compat.destroy) compat.destroy();
         stopWarmup();
         releaseBridge();
         clearPreview();

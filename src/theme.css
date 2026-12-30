@@ -682,7 +682,7 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
    action elements and their Controller order are unchanged. */
 @media (min-width: 790px) {
     /* A plain gradient layer between backdrop and content: no mask, no seam. */
-    body.atvp-ui .atvp-full .activity__body > .layer--wheight { position: relative; isolation: isolate; }
+    body.atvp-ui .atvp-full .activity__body > .layer--wheight { position: relative; z-index: 0; isolation: isolate; }
     body.atvp-ui .atvp-preview:before,
     body.atvp-ui .atvp-full .activity__body > .layer--wheight:before {
         content: "";

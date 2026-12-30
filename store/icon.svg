@@ -1,8 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-<defs><linearGradient id="light" x2="1" y2="1"><stop stop-color="#b9fff0"/><stop offset="1" stop-color="#81a4ff"/></linearGradient></defs>
-<rect x="10" y="10" width="236" height="236" rx="57" fill="#0c1531"/>
-<path d="M48 170V86Q48 68 66 68H190Q208 68 208 86V170Q208 188 190 188H66Q48 188 48 170Z" fill="url(#light)"/>
-<path d="M48 157Q128 97 208 157V170Q208 188 190 188H66Q48 188 48 170Z" fill="#384eab"/>
-<path d="M48 170Q128 130 208 170Q208 188 190 188H66Q48 188 48 170Z" fill="#16255b"/>
-<circle cx="128" cy="114" r="24" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Горизонт · Horizon</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#182643"/>
+      <stop offset="1" stop-color="#070b15"/>
+    </linearGradient>
+    <linearGradient id="dawn" x2="0" y2="1">
+      <stop stop-color="#f3fffe"/>
+      <stop offset="1" stop-color="#68e3ed"/>
+    </linearGradient>
+    <linearGradient id="water">
+      <stop stop-color="#55b7fb"/>
+      <stop offset="1" stop-color="#8e8eff"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="504" height="504" rx="116" fill="url(#sky)" stroke="#354764" stroke-width="8"/>
+  <path d="M128 252a128 128 0 0 1 256 0Z" fill="url(#dawn)"/>
+  <path d="M84 292h344m-288 52h232m-168 52h104" fill="none" stroke="url(#water)" stroke-width="28" stroke-linecap="round"/>
 </svg>

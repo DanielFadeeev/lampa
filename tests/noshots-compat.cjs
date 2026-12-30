@@ -2,10 +2,11 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const code=fs.readFileSync(path.join(__dirname,'../src/noshots-compat.js'),'utf8');
 let now=0,next=1,calls=0,panelVersion=1;
+const removed=[];
 const jobs=new Map(),listeners=[];
 const makePanel=()=>({0:{nodeType:1,classList:{contains:c=>c==='player-panel'},version:panelVersion},length:1,find(){return this}});
 let nativePanel=makePanel();
-const context={console:{info(){}},setTimeout(fn,delay){const id=next++;jobs.set(id,{fn,due:now+delay});return id},Lampa:{Listener:{follow(name,fn){listeners.push(fn)}},PlayerPanel:{render(){calls++;return nativePanel},init(){panelVersion++;nativePanel=makePanel();return 'native-init'}}}};
+const context={console:{info(){}},setTimeout(fn,delay){const id=next++;jobs.set(id,{fn,due:now+delay});return id},Lampa:{Listener:{follow(name,fn){listeners.push(fn);return this},remove(name,fn){assert.ok(listeners.includes(fn));removed.push(name)}},PlayerPanel:{render(){calls++;return nativePanel},init(){panelVersion++;nativePanel=makePanel();return 'native-init'}}}};
 context.window=context;vm.createContext(context);
 vm.runInContext(`
 var originalRender=Lampa.PlayerPanel.render;
@@ -20,6 +21,20 @@ vm.runInContext(code,context);const getter=context.Lampa.PlayerPanel.render;tick
 const repairedCalls=calls;for(let i=0;i<1000;i++)context.Lampa.PlayerPanel.render();tick(1500);assert.equal(calls,repairedCalls,'pure native-compatible getter schedules nothing');
 assert.equal(getter(),nativePanel,'native panel identity preserved');assert.equal(context.Lampa.PlayerPanel.init(),'native-init');assert.equal(getter(),nativePanel,'explicit panel reinitialization refreshes DOM');tick(1520);assert.equal(jobs.size,0);
 vm.runInContext(code,context);assert.equal(context.Lampa.PlayerPanel.render,getter,'idempotent re-evaluation');assert.equal(context.__atvp_noshots_compat.repairs,1);
+const repair=context.__atvp_noshots_compat,raw=repair.rawRender;
+repair.rawRender=()=>{throw Error('unavailable panel')};
+assert.equal(context.Lampa.PlayerPanel.init(),'native-init');
+repair.rawRender=raw;
 // Unknown wrappers and their behavior must remain untouched.
 const unknown=function(){return 'third party'};context.Lampa.PlayerPanel.render=unknown;for(const listener of listeners)listener();assert.equal(context.Lampa.PlayerPanel.render,unknown);
+repair.destroy();repair.destroy();
+assert.deepEqual(removed,['app','activity','player']);
+assert.equal(context.Lampa.PlayerPanel.render,unknown);
+assert.equal(repair.panel,null);
+assert.equal(context.__atvp_noshots_compat,null);
+context.Lampa.PlayerPanel.render=raw;
+vm.runInContext(code,context);
+tick(1550);
+context.__atvp_noshots_compat.destroy();
+assert.equal(context.Lampa.PlayerPanel.render,raw);
 console.log('PASS No Shots compatibility: '+legacyCalls+' recursive calls/second reproduced, known-wrapper repair, timer convergence, native identity/reinit, idempotence and unknown wrappers');
