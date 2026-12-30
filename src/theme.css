@@ -700,6 +700,8 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
         pointer-events: none;
         background: linear-gradient(90deg,rgba(7,8,11,.94) 0%,rgba(7,8,11,.62) 38%,rgba(7,8,11,.1) 80%),linear-gradient(180deg,rgba(7,8,11,0) 0%,rgba(7,8,11,0) 46%,rgba(7,8,11,.86) 78%,#07080b 89%,#07080b 100%);
     }
+    body.atvp-ui .atvp-full .atvp-bridge { opacity: .94; pointer-events: none; }
+    body.atvp-ui .atvp-full .atvp-bridge,
     body.atvp-ui .atvp-full .full-start__background {
         position: absolute;
         top: 0;

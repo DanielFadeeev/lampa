@@ -151,9 +151,15 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     await sleep(210);
     assert.equal(warm.length,2);
     warm[0].onload(); assert.equal(warm.length,3);
+    full.querySelector('.atvp-preview').insertAdjacentHTML('afterbegin','<img class="atvp-preview__wide">');
+    full.querySelector('.activity__body').innerHTML='<img class="full-start__background">';
     full.classList.remove('activity--load'); await sleep(60);
     assert.ok(!home.el.classList.contains('atvp-hold'));
     assert.equal(full.querySelector('.atvp-preview'),null);
+    assert.ok(full.querySelector('.atvp-bridge'));
+    full.querySelector('.full-start__background').classList.add('loaded');
+    await sleep(20);
+    assert.equal(full.querySelector('.atvp-bridge'),null);
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
     warm[1].onload(); assert.equal(warm.length,3);
@@ -253,7 +259,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.3','1.5.4'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.4','1.5.5'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

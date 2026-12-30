@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.5.3 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.4 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.3';
+    var VERSION = '1.5.4';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -981,6 +981,28 @@
         }
         state.warmTimer = window.setTimeout(function () { next(); next(); }, 180);
     }
+    function releaseBridge() {
+        if (state.bridgeObserver) state.bridgeObserver.disconnect();
+        if (state.bridge && state.bridge.parentNode) state.bridge.parentNode.removeChild(state.bridge);
+        state.bridge = state.bridgeObserver = null;
+    }
+    // Native controls can become ready before the backdrop on TV WebView.
+    function retainBackdrop(root) {
+        var bg = root.querySelector('.full-start__background');
+        if (!bg) return;
+        bg.classList.add('atvp-ready');
+        var frame = state.preview.querySelector('.atvp-preview__wide');
+        if (!frame || bg.classList.contains('loaded') || window.innerWidth < 790 || !window.MutationObserver) return;
+        releaseBridge();
+        frame.className = 'atvp-bridge';
+        bg.parentNode.insertBefore(frame, bg);
+        state.bridge = frame;
+        state.bridgeObserver = new window.MutationObserver(function () {
+            if (bg.classList.contains('loaded') || bg.classList.contains('dim') ||
+                (bg.getAttribute('src') || '').indexOf('img_broken') >= 0) releaseBridge();
+        });
+        state.bridgeObserver.observe(bg, { attributes: true, attributeFilter: ['class', 'src'] });
+    }
     function clearPreview() {
         window.clearTimeout(state.previewTimer);
         var preview = state.preview;
@@ -1060,6 +1082,7 @@
         }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             stopWarmup();
+            releaseBridge();
             // Keep the outgoing slide hidden until Lampa destroys it.
             if (!active || root === state.fullRoot) state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
@@ -1070,8 +1093,7 @@
         }
         if (state.preview && state.fullRoot === state.preview.parentNode &&
             !state.fullRoot.classList.contains('activity--load')) {
-            var ready = state.fullRoot.querySelector('.full-start__background.loaded');
-            if (ready) ready.classList.add('atvp-ready');
+            retainBackdrop(state.fullRoot);
         }
         if (state.preview && (state.preview.parentNode !== state.fullRoot || !state.fullRoot ||
             !state.fullRoot.classList.contains('activity--load'))) clearPreview();
@@ -1166,6 +1188,7 @@
         if (state.destroyed) return;
         state.destroyed = true;
         stopWarmup();
+        releaseBridge();
         clearPreview();
         releaseSettings();
         cancelRefresh();
