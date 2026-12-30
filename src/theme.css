@@ -509,6 +509,19 @@ body.atvp-ui .atvp-hero__art {
     transition: opacity .24s ease;
 }
 body.atvp-ui .atvp-hero__art.atvp-image-visible { opacity: .98; }
+body.atvp-ui .atvp-hero__cover {
+    position: absolute;
+    top: 9%;
+    height: 80%;
+    width: 24%;
+    right: 5%;
+    object-fit: contain;
+    z-index: 2;
+}
+body.atvp-ui .atvp-hero__cover[hidden] { display: none !important; }
+body.atvp-ui .atvp-home:not(.atvp-no-hero) .atvp-main-scroll {
+    background: linear-gradient(180deg,var(--atvp-bg),rgba(7,8,11,0) 65%);
+}
 body.atvp-ui .atvp-hero__shade {
     position: absolute;
     top: 0;
@@ -610,8 +623,8 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
    action elements and their Controller order are unchanged. */
 @media (min-width: 790px) {
     /* A plain gradient layer between backdrop and content: no mask, no seam. */
-    body.atvp-ui .atvp-full .layer--wheight { position: relative; isolation: isolate; }
-    body.atvp-ui .atvp-full .layer--wheight:before {
+    body.atvp-ui .atvp-full .activity__body > .layer--wheight { position: relative; isolation: isolate; }
+    body.atvp-ui .atvp-full .activity__body > .layer--wheight:before {
         content: "";
         position: absolute;
         top: 0;
@@ -629,11 +642,14 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
         right: 0;
         width: 100%;
         height: 92vh;
+        -webkit-mask: none !important;
+        mask: none !important;
         object-fit: cover;
         object-position: 50% 25%;
         z-index: -2;
     }
     body.atvp-ui .atvp-full .full-start__background.loaded { opacity: .94; }
+    body.atvp-ui .atvp-full .full-start__background[src*="img_broken"] { display: none !important; }
     body.atvp-ui .atvp-full .full-start__background.dim { opacity: .15; }
     body.atvp-ui .atvp-full .full-start-new {
         z-index: 1;
@@ -647,7 +663,18 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
         align-items: center;
 
     }
-    body.atvp-ui .atvp-full .full-start-new__left { display: none; }
+    body.atvp-ui .atvp-full .full-start-new__left {
+        display: block;
+        position: absolute;
+        right: 6%;
+        top: 10%;
+        width: 20vw;
+        max-width: 31vh;
+        margin: 0;
+        pointer-events: none;
+    }
+    body.atvp-ui .atvp-full .full-start__background.loaded:not([src*="img_broken"]) ~ .scroll .full-start-new__left { display: none; }
+    body.atvp-ui .atvp-full .full-start-new__poster { width: 100%; }
     body.atvp-ui .atvp-full .full-start-new__right {
         box-sizing: border-box;
         flex: 0 1 62%;
@@ -741,4 +768,17 @@ body.atvp-ui .extensions__item--store .extensions__item-name { color: var(--atvp
     body.atvp-ui .card.selector, body.atvp-ui .head__action,
     body.atvp-ui .items-line__more, body.atvp-ui .full-start__button { cursor: pointer; }
     body.atvp-ui .atvp-home .card__age { font-size: .8em; color: #adb5c5; }
+}
+
+@media (max-aspect-ratio: 4/3) {
+    body.atvp-ui .atvp-hero__cover:not([hidden]) ~ .atvp-hero__content { width: 71%; }
+    body.atvp-ui .atvp-home .items-line.items-line--type-default .card:not(.card--wide):not(.card--collection):not(.card--folder) { width: 17vw !important; }
+}
+@media (max-aspect-ratio: 1/1) {
+    body.atvp-ui .atvp-hero__content { font-size: calc(1vh + 1vw); }
+    body.atvp-ui .atvp-home .items-line.items-line--type-default .card:not(.card--wide):not(.card--collection):not(.card--folder) { width: 26vw !important; }
+}
+@media (min-aspect-ratio: 21/9) {
+    body.atvp-ui .atvp-full .full-start-new__body { font-size: 2.3vh; }
+    body.atvp-ui .atvp-hero__art { object-position: center 32%; }
 }

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  try {
   const page=await browser.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  for(const [width,height] of [[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
+  for(const [width,height] of [[390,844],[768,1024],[800,600],[1366,768],[3440,1440],[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
    await page.setViewportSize({width,height});
    await page.goto('about:blank');
    await page.setContent(`<style>
@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
     return [normal,size.color==='rgb(17, 19, 24)',size.backgroundColor==='rgb(245, 245, 247)',
      q.left>=poster.left&&q.right<=poster.right&&q.bottom<=v.top,
      getComputedStyle(card.querySelector('.card__quality')).backgroundColor!=='rgb(255, 226, 22)',
-     !window.__apple_tv_plus_ui.inputBound,poster.width>innerHeight*.19];
+     !window.__apple_tv_plus_ui.inputBound,poster.width>=(innerWidth<=innerHeight ? innerWidth*.25 : Math.min(innerHeight*.19,innerWidth*.165))];
    });
    assert.ok(checks.every(Boolean),JSON.stringify(checks));
    await page.evaluate(()=>{

@@ -123,6 +123,17 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(q('.atvp-image-visible'),null,'reject vertical backdrop');
     t.setDim([1280,720]);
 
+    const broken=t.card(movie(65));
+    home.rowBodies[0].appendChild(broken);
+    Object.defineProperties(broken.querySelector('img'),{naturalWidth:{value:300},complete:{value:true}});
+    await sleep(70); t.focus(broken); await sleep(350);
+    const failed=t.w.__apple_tv_plus_ui.requestedImage;
+    failed.onerror();
+    assert.match(failed.src,/w780/);
+    failed.onerror();
+    assert.equal(q('.atvp-hero__cover').hidden,false);
+    t.focus(portrait); await sleep(65);
+    assert.equal(q('.atvp-hero__cover').hidden,true);
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
     t.activities.current = { component: 'full', el: full };
@@ -226,7 +237,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.4.3','1.4.4'));await sleep(100);
+    t.w.eval(code.replaceAll('1.4.4','1.4.5'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,1);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

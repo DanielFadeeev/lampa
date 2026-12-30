@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.4.3 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.4.4 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.4.3';
+    var VERSION = '1.4.4';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
@@ -164,6 +164,7 @@
         state.refreshTimer = state.bootstrapTimer = state.frame = 0;
     }
     function cancelImage() {
+        window.clearTimeout(state.coverTimer);
         state.imageRequestID++;
         if (state.requestedImage) {
             state.requestedImage.onload = state.requestedImage.onerror = null;
@@ -176,6 +177,8 @@
         state.imageSettled = false;
     }
     function showSlot(slot) {
+        window.clearTimeout(state.coverTimer);
+        state.refs.cover.hidden = true;
         var image = state.refs.images[slot];
         state.refs.images[1 - slot].classList.remove('atvp-image-visible');
         image.style.visibility = 'visible';
@@ -267,6 +270,10 @@
             image.style.visibility = 'hidden';
             hero.appendChild(image);
         });
+        var cover = make('img', 'atvp-hero__cover');
+        cover.alt = '';
+        cover.hidden = true;
+        hero.appendChild(cover);
         hero.appendChild(make('div', 'atvp-hero__shade'));
         var content = make('div', 'atvp-hero__content');
         var eyebrow = make('div', 'atvp-hero__eyebrow');
@@ -295,7 +302,7 @@
         state.scroll = scroll;
         state.hero = hero;
         state.refs = {
-            images: images, eyebrow: eyebrow, title: title, meta: meta,
+            images: images, cover: cover, eyebrow: eyebrow, title: title, meta: meta,
             rating: rating, ratingValue: ratingValue, facts: facts, overview: overview
         };
         // A new DOM must be populated even when the previously selected title
@@ -323,6 +330,23 @@
         } catch (ignore) { url = ''; }
         return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\/+/, '/t/p/' + size + '/') : '';
     }
+    // Reuse only the selected card's decoded artwork, never stretch a poster.
+    function showCover(card) {
+        if (!state.refs || !state.homeActive || document.hidden || card !== state.currentCard) return;
+        var poster = card.querySelector('.card__img');
+        var cover = state.refs.cover;
+        if (!poster || !poster.naturalWidth || !poster.complete) return;
+        var src = poster.currentSrc || poster.src;
+        if (!src || src.indexOf('img_broken') >= 0 || (src === cover.getAttribute('src') && !cover.hidden)) return;
+        cover.src = src;
+        cover.hidden = false;
+    }
+    function posterReady(event) {
+        if (state.imageSettled && !state.imageURL && state.currentCard && event.target === state.currentCard.querySelector('.card__img')) showCover(state.currentCard);
+    }
+    function resizeHero() {
+        if (state.homeActive && state.currentCard) queueFocus(state.currentCard, true);
+    }
     function updateImage(card) {
         state.imageTimer = 0;
         if (state.destroyed || !state.homeActive || !state.hero || card !== state.currentCard || !state.root.contains(card) || document.hidden) return;
@@ -340,11 +364,12 @@
             state.imageURL = '';
             state.imageSettled = true;
             hideSlots();
+            showCover(card);
             return;
         }
         // A failed request can be retried on a later focus/load/activity event,
         // but never starts an autonomous retry or polling loop.
-        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) { state.imageSettled = true; return; }
+        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) { state.imageSettled = true; showCover(card); return; }
         cancelImage();
         state.imageURL = url;
         var nextSlot = 1 - state.imageSlot;
@@ -352,9 +377,12 @@
         var requestID = state.imageRequestID;
         state.requestedImage = image;
         image.classList.remove('atvp-image-visible');
+        var smaller = url.replace('/t/p/w1280/', '/t/p/w780/');
+        state.coverTimer = window.setTimeout(function () { showCover(card); }, 1100);
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
             if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
+                smaller = url;
                 image.onerror();
                 return;
             }
@@ -369,6 +397,15 @@
         };
         image.onerror = function () {
             if (state.destroyed || state.imageRequestID !== requestID) return;
+            if (smaller !== url && state.homeActive && !document.hidden && state.currentCard === card) {
+                var retry = smaller;
+                smaller = url;
+                state.stats.imageRequests++;
+                image.src = retry;
+                return;
+            }
+            window.clearTimeout(state.coverTimer);
+            showCover(card);
             image.classList.remove('atvp-image-visible');
             image.onload = image.onerror = null;
             image.removeAttribute('src');
@@ -415,7 +452,11 @@
         var data = cardData(card);
         var titleNode = card.querySelector('.card__title') || card.querySelector('.card__promo-title');
         var title = clean(data.title || data.name || (titleNode && titleNode.textContent) || '');
-        if (state.currentCard !== card) state.imageSettled = false;
+        if (state.currentCard !== card) {
+            state.refs.cover.hidden = true;
+            state.refs.cover.removeAttribute('src');
+            state.imageSettled = false;
+        }
         state.currentCard = card;
         observeCard(card);
         var desiredArtwork = artwork(data);
@@ -677,6 +718,8 @@
         document[listen]('hover:hover', focusEvent, true);
         document[listen]('focusin', focusEvent, true);
         document[listen]('keydown', remoteKey, true);
+        document[listen]('load', posterReady, true);
+        window[listen]('resize', resizeHero);
     }
     function hookLampa() {
         registerSettings();
