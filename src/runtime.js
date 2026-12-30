@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.5.1 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.2 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,8 +11,9 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.1';
+    var VERSION = '1.5.2';
     var STYLE_ID = 'apple-tv-plus-ui-style';
+    var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
     if (previous && !previous.destroyed) {
@@ -27,7 +28,7 @@
     }
 
     var state = {
-        heroEnabled: true, settings: null, storage: null,
+        heroEnabled: true, perfMode: null, light: false, frames: [], settings: null, storage: null,
         version: VERSION, destroyed: false, started: false,
         root: null, fullRoot: null, hero: null, scroll: null, refs: null, homeActive: false,
         currentCard: null, pendingCard: null, observedCard: null, heroSignature: '',
@@ -99,7 +100,7 @@
     function activeActivity() {
         try {
             var active = window.Lampa && Lampa.Activity && Lampa.Activity.active();
-            return active ? { component: active.component, root: element(active.activity && active.activity.render(true)) || document.querySelector('.activity--active') } : null;
+            return active ? { id: active.id, card: active.card, component: active.component, root: element(active.activity && active.activity.render(true)) || document.querySelector('.activity--active') } : null;
         } catch (ignore) { return null; }
     }
     function clearFocus() {
@@ -176,6 +177,49 @@
         state.imageURL = state.loadedImageURL;
         state.imageSettled = false;
     }
+    function releaseFrame(image) {
+        image.onload = image.onerror = null;
+        image.classList.remove('atvp-image-visible');
+        image.removeAttribute('src');
+    }
+    function clearFrames() {
+        state.frames.forEach(function (entry) { releaseFrame(entry.image); });
+        state.frames.length = 0;
+        if (state.refs) {
+            state.refs.images.forEach(releaseFrame);
+            state.refs.cover.hidden = true;
+            state.refs.cover.removeAttribute('src');
+        }
+        state.imageURL = state.loadedImageURL = '';
+        state.imageSettled = false;
+    }
+    function cachedFrame(url) {
+        for (var i = 0; i < state.frames.length; i++) {
+            if (state.frames[i].url === url) return state.frames[i].image;
+        }
+        return null;
+    }
+    // The two on-screen buffers count towards the four-frame memory limit.
+    function rememberFrame(url, image) {
+        if (state.light) return;
+        for (var i = state.frames.length - 1; i >= 0; i--) {
+            if (state.frames[i].image === image) state.frames.splice(i, 1);
+        }
+        state.frames.unshift({ url: url, image: image });
+        if (state.frames.length > 4) releaseFrame(state.frames.pop().image);
+    }
+    function buffer(slot, cached) {
+        var old = state.refs.images[slot];
+        if (old === cached || (!cached && (state.light || !old.hasAttribute('src')))) return old;
+        var image = cached || make('img', 'atvp-hero__art');
+        image.alt = '';
+        image.draggable = false;
+        image.decoding = 'async';
+        image.style.visibility = 'hidden';
+        old.parentNode.replaceChild(image, old);
+        state.refs.images[slot] = image;
+        return image;
+    }
     function showSlot(slot) {
         window.clearTimeout(state.coverTimer);
         state.refs.cover.hidden = true;
@@ -189,7 +233,9 @@
                 state.refs.ratio = ratio;
             }
         }
-        state.refs.images[1 - slot].classList.remove('atvp-image-visible');
+        var previous = state.refs.images[1 - slot];
+        previous.classList.remove('atvp-image-visible');
+        if (state.light && previous !== state.requestedImage && previous.hasAttribute('src')) releaseFrame(previous);
         image.style.visibility = 'visible';
         image.classList.add('atvp-image-visible');
     }
@@ -244,10 +290,7 @@
             state.root.classList.remove('atvp-no-hero');
         }
         if (state.scroll) state.scroll.classList.remove('atvp-main-scroll');
-        if (state.refs) state.refs.images.forEach(function (image) {
-            image.onload = image.onerror = null;
-            image.removeAttribute('src');
-        });
+        clearFrames();
         if (state.hero && state.hero.parentNode) state.hero.parentNode.removeChild(state.hero);
         state.root = state.scroll = state.hero = state.refs = state.currentCard = null;
         state.homeActive = false;
@@ -263,6 +306,7 @@
         clearFocus();
         clearCardEvents();
         cancelImage();
+        if (state.light) clearFrames();
         disconnectCard();
         disconnectHome();
         // The next activation must re-evaluate the selected card from scratch.
@@ -330,9 +374,7 @@
         return jq ? jq(card).data('card') || {} : {};
     }
     function heroSize() {
-        // 1080p/4K televisions get a sharp backdrop. It is also the size the
-        // native Lampa background requests, so the browser cache shares it.
-        return (window.innerWidth || 0) >= 1280 ? 'w1280' : 'w780';
+        return state.light ? 'w780' : 'w1280';
     }
     function artwork(data) {
         var url = '';
@@ -375,6 +417,7 @@
         if (state.requestedImage && url === state.imageURL) return;
         if (!url) {
             cancelImage();
+            if (state.light) clearFrames();
             state.imageURL = '';
             state.imageSettled = true;
             hideSlots();
@@ -387,7 +430,16 @@
         cancelImage();
         state.imageURL = url;
         var nextSlot = 1 - state.imageSlot;
-        var image = state.refs.images[nextSlot];
+        var cached = cachedFrame(url);
+        var image = buffer(nextSlot, cached);
+        if (cached) {
+            state.imageSlot = nextSlot;
+            state.loadedImageURL = url;
+            state.imageSettled = true;
+            rememberFrame(url, image);
+            showSlot(nextSlot);
+            return;
+        }
         var requestID = state.imageRequestID;
         state.requestedImage = image;
         image.classList.remove('atvp-image-visible');
@@ -404,6 +456,7 @@
             state.requestedImage = null;
             state.imageSlot = nextSlot;
             state.loadedImageURL = url;
+            rememberFrame(url, image);
             state.failedImageURL = '';
             state.imageRetryAfter = 0;
             state.imageSettled = true;
@@ -419,6 +472,7 @@
                 return;
             }
             window.clearTimeout(state.coverTimer);
+            hideSlots();
             showCover(card);
             image.classList.remove('atvp-image-visible');
             image.onload = image.onerror = null;
@@ -477,9 +531,9 @@
         var desiredArtwork = artwork(data);
         if (!desiredArtwork) {
             hideSlots();
-        } else if (desiredArtwork !== state.loadedImageURL) {
+        } else if (desiredArtwork !== state.loadedImageURL && state.light) {
             state.refs.images[state.imageSlot].classList.remove('atvp-image-visible');
-        } else showSlot(state.imageSlot);
+        } else if (desiredArtwork === state.loadedImageURL) showSlot(state.imageSlot);
         var series = isSeries(data, card);
         var date = String(data.release_date || data.first_air_date || data.year || '');
         var facts = [];
@@ -507,12 +561,12 @@
             state.stats.heroUpdates++;
         }
         window.clearTimeout(state.imageTimer);
-        if (!desiredArtwork || desiredArtwork === state.loadedImageURL) {
+        if (!desiredArtwork || desiredArtwork === state.loadedImageURL || cachedFrame(desiredArtwork)) {
             updateImage(card);
             return;
         }
         // Metadata reacts promptly; image requests wait for deliberate dwell.
-        state.imageTimer = window.setTimeout(function () { updateImage(card); }, 240);
+        state.imageTimer = window.setTimeout(function () { updateImage(card); }, state.light ? 400 : 240);
     }
     function queueFocus(card, dirty) {
         if (state.destroyed || !state.homeActive || document.hidden || !card || !state.root || !state.root.contains(card)) return;
@@ -679,12 +733,47 @@
         detachHome();
         refresh();
     }
+    function automaticLight() {
+        var nav = window.navigator || {};
+        var ua = nav.userAgent || '';
+        var platform = window.Lampa && Lampa.Platform;
+        var chrome = /(?:Chrome|Chromium)\/(\d+)/i.exec(ua);
+        var lowMemory = nav.deviceMemory > 0 && nav.deviceMemory <= 2;
+        var fewCores = nav.hardwareConcurrency > 0 && nav.hardwareConcurrency <= 2;
+        if (lowMemory || /web[0o]s|tizen|netcast|orsay/i.test(ua) || (chrome && Number(chrome[1]) < 94)) return true;
+        try {
+            if (platform && platform.is) {
+                if (platform.is('webos') || platform.is('tizen') || platform.is('netcast') || platform.is('orsay')) return true;
+                if (platform.is('apple_tv') || platform.is('apple')) return false;
+            }
+        } catch (ignore) {}
+        return !!((fewCores && /android|smart.tv/i.test(ua)) || (/android.*version\/4.*safari/i.test(ua) && !chrome));
+    }
+    function changePerf(value) {
+        if (state.destroyed) return;
+        var mode = value === 'light' || value === 'standard' ? value : 'auto';
+        var light = mode === 'light' || (mode === 'auto' && automaticLight());
+        var changed = state.perfMode !== null && light !== state.light;
+        state.perfMode = mode;
+        state.light = light;
+        if (light) document.body.classList.add('atvp-light');
+        else document.body.classList.remove('atvp-light');
+        if (!changed) return;
+        stopWarmup();
+        clearFocus();
+        cancelImage();
+        clearFrames();
+        state.failedImageURL = '';
+        if (state.homeActive && state.currentCard) queueFocus(state.currentCard, true);
+    }
     function registerSettings() {
         var app = window.Lampa;
+        if (state.perfMode === null) changePerf('auto');
         if (!app) return;
         if (app.Storage && app.Storage.get && state.storage !== app.Storage) {
             try {
                 state.heroEnabled = enabled(app.Storage.get(HERO_KEY, true));
+                changePerf(app.Storage.get(PERF_KEY, 'auto'));
                 state.storage = app.Storage;
             } catch (ignore) { /* retry when Lampa is ready */ }
         }
@@ -708,19 +797,32 @@
             bridge.field = field;
             window.__atvp_settings = bridge;
         }
+        if (!bridge.perf) {
+            var perf = {
+                component: 'interface',
+                param: { name: PERF_KEY, type: 'select', values: { auto: 'Авто', standard: 'Стандарт', light: 'Лёгкий' }, 'default': 'auto' },
+                field: { name: 'Режим производительности', description: 'Горизонт · Авто подбирает качество фона и плавность переходов для устройства' },
+                onChange: function (value) { if (bridge.changePerf) bridge.changePerf(value); }
+            };
+            try { api.addParam(perf); } catch (ignore) { return; }
+            bridge.perf = perf;
+        }
+        bridge.changePerf = changePerf;
         bridge.change = changeHero;
         state.settings = bridge;
     }
     function releaseSettings() {
         var bridge = state.settings;
         if (!bridge || bridge.change !== changeHero) return;
-        bridge.change = null;
+        bridge.change = bridge.changePerf = null;
         state.settings = state.storage = null;
         if (bridge.api.getParam) {
             var fields = bridge.api.getParam('interface');
             var index = fields && fields.indexOf ? fields.indexOf(bridge.field) : -1;
             if (index >= 0) {
                 fields.splice(index, 1);
+                var other = fields.indexOf(bridge.perf);
+                if (other >= 0) fields.splice(other, 1);
                 window.__atvp_settings = null;
             }
         }
@@ -771,6 +873,11 @@
             bridge.lineDispatch = function (event) { if (bridge.lineCallback) bridge.lineCallback(event); };
             Lampa.Listener.follow('line', bridge.lineDispatch);
         }
+        if (!bridge.fullDispatch) {
+            bridge.fullDispatch = function (event) { if (bridge.fullCallback) bridge.fullCallback(event); };
+            Lampa.Listener.follow('full', bridge.fullDispatch);
+        }
+        bridge.fullCallback = warmDetail;
         bridge.version = 3;
         bridge.callback = activityEvent;
         bridge.lineCallback = state.heroEnabled ? lineEvent : null;
@@ -822,6 +929,111 @@
             }
         } catch (ignore) { /* older builds manage their own alignment */ }
     }
+    function stopWarmup() {
+        window.clearTimeout(state.warmTimer);
+        state.warmQueue = null;
+    }
+    function warmDetail(event) {
+        if (state.light || state.destroyed || document.hidden || !event || event.type !== 'complite' ||
+            !event.link || !event.link.rows || !window.Lampa || !Lampa.Api || !Lampa.Api.sources ||
+            !Lampa.Api.sources.tmdb || !Lampa.Api.sources.tmdb.img) return;
+        var connection = window.navigator.connection;
+        if (connection && (connection.saveData || /2g/.test(connection.effectiveType))) return;
+        var active = activeActivity();
+        if (!active || active.component !== 'full' || !active.root ||
+            (event.object && active.id && String(event.object.id) !== String(active.id))) return;
+        stopWarmup();
+        var queue = [];
+        var rows = event.link.rows;
+        // Only use rows approved for this profile by Lampa's full component.
+        for (var i = 0; i < rows.length && queue.length < 4; i++) {
+            var row = rows[i];
+            if (!row || (row[0] !== 'episodes' && row[0] !== 'persons')) continue;
+            var items = row[1] && row[1].results;
+            for (var j = 0; items && j < items.length && j < 5 && queue.length < 4; j++) {
+                var person = row[0] === 'persons';
+                var path = items[j] && (person ? items[j].profile_path : items[j].still_path);
+                if (!path || !/^\/[a-zA-Z0-9._-]+$/.test(path)) continue;
+                try {
+                    var url = Lampa.Api.sources.tmdb.img(path, person ? 'w276_and_h350_face' : 'w300');
+                    if (url && queue.indexOf(url) < 0) queue.push(url);
+                } catch (ignore) {}
+            }
+        }
+        if (!queue.length) return;
+        state.warmQueue = queue;
+        var root = active.root;
+        function next() {
+            if (!queue.length || document.hidden || state.destroyed || state.warmQueue !== queue || state.fullRoot !== root) return;
+            var image = new Image();
+            image.decoding = 'async';
+            image.fetchPriority = 'low';
+            image.onload = image.onerror = function () {
+                image.onload = image.onerror = null;
+                next();
+            };
+            image.src = queue.shift();
+        }
+        state.warmTimer = window.setTimeout(function () { next(); next(); }, 180);
+    }
+    function clearPreview() {
+        window.clearTimeout(state.previewTimer);
+        var preview = state.preview;
+        if (preview && preview.parentNode) {
+            preview.parentNode.classList.remove('atvp-previewing');
+            preview.parentNode.removeChild(preview);
+        }
+        state.preview = null;
+    }
+    // Paint only information the user already saw on the selected tile.
+    // Native Lampa retains all access checks, buttons and request handling.
+    function previewDetail(active) {
+        var target = active.card || {};
+        var id = active.id || target.id;
+        if (!id || !state.root || !state.fullRoot || !state.activityObserver) return;
+        var card = state.currentCard;
+        if (!card || ((target.title || target.name) && (target.title || target.name) !== (cardData(card).title || cardData(card).name)) || String(cardData(card).id) !== String(id)) {
+            var cards = state.root.querySelectorAll('.card');
+            card = null;
+            for (var i = 0; i < cards.length; i++) {
+                var candidate = cardData(cards[i]);
+                if (candidate === target || (String(candidate.id) === String(id) &&
+                    (!target.title && !target.name || (candidate.title || candidate.name) === (target.title || target.name)))) {
+                    card = cards[i];
+                    break;
+                }
+            }
+        }
+        if (!card) return;
+        var data = cardData(card);
+        var title = clean(data.title || data.name);
+        if (!title || data.adult || data.blocked || target.adult || target.blocked) return;
+        var panel = make('div', 'atvp-preview');
+        panel.setAttribute('aria-hidden', 'true');
+        var wide = card === state.currentCard && state.refs && state.loadedImageURL &&
+            state.loadedImageURL === artwork(data) && state.refs.images[state.imageSlot];
+        var source = wide || card.querySelector('.card__img');
+        if (source && source.complete && source.naturalWidth && source.src && source.src.indexOf('img_broken') < 0) {
+            var image = make('img', wide ? 'atvp-preview__wide' : 'atvp-preview__poster');
+            image.alt = '';
+            image.src = source.currentSrc || source.src;
+            panel.appendChild(image);
+        }
+        var copy = make('div', 'atvp-preview__copy');
+        var year = String(data.release_date || data.first_air_date || data.year || '').slice(0,4);
+        var genres = genreNames(data, isSeries(data, card));
+        if (/^\d{4}$/.test(year)) genres.unshift(year);
+        copy.appendChild(make('div','atvp-preview__meta',genres.join('  ·  ')));
+        copy.appendChild(make('div','atvp-preview__title',title));
+        copy.appendChild(make('div','atvp-preview__text',clean(data.overview || data.description)));
+        panel.appendChild(copy);
+        state.preview = panel;
+        active.root.appendChild(panel);
+        active.root.classList.add('atvp-previewing');
+        state.previewTimer = window.setTimeout(function () {
+            if (state.preview === panel) panel.classList.add('atvp-slow');
+        }, 1000);
+    }
     function refresh() {
         state.frame = 0;
         if (state.destroyed || document.hidden) return;
@@ -842,6 +1054,7 @@
             state.mount = state.mountObserver = state.activityObserver = null;
         }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
+            stopWarmup();
             // Lampa leaves the outgoing slide mounted for 200 ms. Its geometry
             // must not revert while the native opacity transition is running.
             if (!active || root === state.fullRoot) state.fullRoot.classList.remove('atvp-full');
@@ -851,6 +1064,14 @@
             root.classList.add('atvp-full');
             state.fullRoot = root;
         }
+        if (state.preview && state.fullRoot === state.preview.parentNode &&
+            !state.fullRoot.classList.contains('activity--load')) {
+            var ready = state.fullRoot.querySelector('.full-start__background.loaded');
+            if (ready) ready.classList.add('atvp-ready');
+        }
+        if (state.preview && (state.preview.parentNode !== state.fullRoot || !state.fullRoot ||
+            !state.fullRoot.classList.contains('activity--load'))) clearPreview();
+        if (leavingHome && state.fullRoot && state.fullRoot.classList.contains('activity--load')) previewDetail(active);
         if (state.root) {
             if (state.fullRoot && state.fullRoot.classList.contains('activity--load') &&
                 (leavingHome || state.root.classList.contains('atvp-hold')) && state.activityObserver) {
@@ -919,11 +1140,13 @@
     }
     function visibilityChange() {
         if (document.hidden) {
+            stopWarmup();
             clearFocus();
             cancelPaint(state.keyTimer);
             state.keyTimer = 0;
             cancelRefresh();
             cancelImage();
+            if (state.light) clearFrames();
             disconnectCard();
             disconnectHome();
             [state.mountObserver, state.activityObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
@@ -938,6 +1161,8 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
+        stopWarmup();
+        clearPreview();
         releaseSettings();
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
@@ -953,10 +1178,14 @@
         state.jquery = null;
         var bridge = window.__apple_tv_plus_activity_bridge;
         if (bridge && bridge.callback === activityEvent) bridge.callback = null;
+        if (bridge && bridge.fullCallback === warmDetail) bridge.fullCallback = null;
         if (bridge && bridge.lineCallback === lineEvent) bridge.lineCallback = null;
         var style = document.getElementById(STYLE_ID);
         if (style && style.parentNode) style.parentNode.removeChild(style);
-        if (document.body) document.body.classList.remove('atvp-ui');
+        if (document.body) {
+            document.body.classList.remove('atvp-ui');
+            document.body.classList.remove('atvp-light');
+        }
     }
     state.destroy = destroy;
     state.refresh = scheduleRefresh;

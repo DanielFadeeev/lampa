@@ -25,7 +25,7 @@ function setup(width) {
     const activities = { current: null };
     const listeners = {};
     w.Lampa = {
-        Activity: { active: () => activities.current && { component: activities.current.component, activity: { render: () => activities.current.el } } },
+        Activity: { active: () => activities.current && { component: activities.current.component, id: activities.current.id, card: activities.current.card, activity: { render: () => activities.current.el } } },
         Api: { img: (p, s) => 'https://image.tmdb.org/t/p/' + s + '/' + p, sources: { tmdb: { getGenresNameFromIds: (t, ids) => ids.map((i) => 'Жанр' + i) } } },
         Storage: { get:(k,d)=>storage[k]??d, set:(k,v)=>{storage[k]=v;} },
         SettingsApi: {addParam:f=>fields.push(f),getParam:()=>fields},
@@ -138,14 +138,25 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
     full.classList.add('activity--load');
-    t.activities.current = { component: 'full', el: full };
+    t.activities.current = { component: 'full', id:60, card:portrait.card_data, el: full };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(60);
     assert.ok(full.classList.contains('atvp-full'));
     assert.ok(home.el.classList.contains('atvp-hold'));
+    assert.equal(full.querySelector('.atvp-preview__title').textContent, 'Фильм 60');
+    assert.equal(full.querySelector('.selector'), null);
+    const warm=[];
+    t.w.Lampa.Api.sources.tmdb.img=(path,size)=>'https://example.com/'+size+path;
+    t.w.Image=function(){warm.push(this)};
+    t.listeners.full[0]({type:'complite',object:{id:60},link:{rows:[['persons',{results:[1,2,3,4,5].map(n=>({profile_path:'/'+n+'.jpg'}))}]]}});
+    await sleep(210);
+    assert.equal(warm.length,2);
+    warm[0].onload(); assert.equal(warm.length,3);
     full.classList.remove('activity--load'); await sleep(60);
     assert.ok(!home.el.classList.contains('atvp-hold'));
+    assert.equal(full.querySelector('.atvp-preview'),null);
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
+    warm[1].onload(); assert.equal(warm.length,3);
     assert.ok(full.classList.contains('atvp-full'), 'outgoing detail keeps geometry through native fade');
     assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
     t.activities.current = { component: 'full', el: full }; t.w.__apple_tv_plus_ui.refresh(); await sleep(40);
@@ -178,11 +189,11 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
     t.w.__apple_tv_plus_ui.destroy();
 
-    // 8. narrow screens use w780
+    // Standard uses w1280 regardless of CSS viewport width.
     t = setup(1000);
     const c2 = [t.card(movie(1))]; t.mainActivity([{ title: 'А', cards: c2 }]);
     t.load(); await sleep(80); t.focus(c2[0]); await sleep(350);
-    assert.match(t.requests[0], /\/w780\//);
+    assert.match(t.requests[0], /\/w1280\//);
     t.w.__apple_tv_plus_ui.destroy();
     // Rebuild a live shelf without a new Activity event.
     t = setup(1280);
@@ -242,8 +253,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.1','1.5.2'));await sleep(100);
-    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,1);
+    t.w.eval(code.replaceAll('1.5.2','1.5.3'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
@@ -252,6 +263,46 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
     t.w.__apple_tv_plus_ui.destroy();assert.equal(t.fields.length,0);
     assert.equal(t.d.querySelector('.atvp-main-scroll'),null);
-    console.log('PASS runtime behaviour');
+    for (const [platform,ua,ram,cores,light] of [
+        ['webos','',8,8,true],['tizen','',8,8,true],['','Web0S',4,4,true],
+        ['','Chrome/83.0',8,8,true],['android','Android Chrome/114',2,4,true],
+        ['android','Android Chrome/114',4,2,true],['android','Android Chrome/114',4,4,false],
+        ['apple_tv','AppleTV',4,2,false],['','Chrome/133',8,8,false]
+    ]) {
+        t=setup();
+        t.w.Lampa.Platform={is:key=>key===platform};
+        Object.defineProperties(t.w.navigator,{deviceMemory:{value:ram},hardwareConcurrency:{value:cores},userAgent:{value:ua}});
+        t.load(); await sleep(50);
+        const u=t.w.__apple_tv_plus_ui;
+        assert.equal(u.light,light,platform+ua);
+        assert.equal(t.fields[1].param.name,'atvp_perf_mode');
+        assert.equal(t.fields[1].param.default,'auto');
+        t.fields[1].onChange('standard');assert.equal(u.light,false);
+        t.fields[1].onChange('light');assert.equal(u.light,true);
+        t.fields[1].onChange('auto');assert.equal(u.light,light);
+        u.destroy();t.dom.window.close();
+    }
+    t=setup(3840);
+    const series=[1,2,3,4,5].map(i=>t.card(movie(i)));
+    t.mainActivity([{title:'Cache',cards:series}]);t.load();await sleep(65);
+    const u=t.w.__apple_tv_plus_ui;
+    for(const n of [0,1,2,3,0,4,2]){
+        t.focus(series[n]);await sleep(310);t.finishImages();
+        assert.ok(u.frames.length<=4);
+        assert.equal(u.refs.images[u.imageSlot],u.frames[0].image);
+    }
+    assert.equal(t.requests.length,5);
+    assert.ok(!u.frames.some(entry=>entry.url.endsWith('b2.jpg')));
+    const kept=u.frames.map(entry=>entry.image);
+    t.fields[1].onChange('light');await sleep(300);
+    assert.equal(u.frames.length,0);assert.ok(kept.every(image=>!image.hasAttribute('src')));
+    assert.equal(t.requests.length,5);
+    await sleep(175);t.finishImages();assert.match(t.requests[5],/w780/);
+    t.focus(series[3]);await sleep(470);t.finishImages();
+    assert.equal(u.refs.images.filter(image=>image.hasAttribute('src')).length,1);
+    t.activities.current={component:'full',el:t.activity('full','')};u.refresh();await sleep(60);
+    assert.ok(u.refs.images.every(image=>!image.hasAttribute('src')));
+    u.destroy();t.dom.window.close();
+    console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

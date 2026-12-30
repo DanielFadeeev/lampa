@@ -1,6 +1,14 @@
 'use strict';
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
+const {PNG}=require('playwright-core/lib/utilsBundle');
+async function checkSeam(page,y,width) {
+ const img=PNG.sync.read(await page.screenshot({clip:{x:0,y:Math.floor(y)-2,width,height:5}}));
+ for(let x=0;x<img.data.length;x+=4){
+  const rgb=[...img.data.subarray(x,x+3)];
+  assert.ok(rgb.every((n,k)=>Math.abs(n-[7,8,11][k])<=2),'seam '+rgb+' at '+x/4);
+ }
+}
 (async()=>{
  const browser=await chromium.launch({channel:'chrome'});
  try {
@@ -21,7 +29,7 @@ const assert=require('node:assert/strict');
     const root=document.querySelector('.activity');
     document.querySelector('.card').card_data={title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
     window.active={component:'main',activity:{render:()=>root}};
-    window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>window.field=f}};
+    window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>{if(f.param.name==="atvp_hero_enabled")window.field=f;else window.perf=f}}};
    });
    await page.addScriptTag({path:'apple.js'});
    await page.waitForFunction(()=>document.querySelector('.atvp-hero__title')?.textContent);
@@ -47,12 +55,28 @@ const assert=require('node:assert/strict');
     return [4/3,16/9,2.39,3.6].every(ratio=>{
      stage.style.setProperty('--atvp-frame-ratio',ratio);
      const frame=art.getBoundingClientRect();
-     return getComputedStyle(art).objectFit==='contain'&&Math.abs(frame.width-frame.height*ratio)<.15&&
+     return getComputedStyle(art).objectFit==='cover'&&Math.abs(frame.width-frame.height*ratio)<.15&&
       frame.top>=hero.top-.1&&frame.bottom<=hero.bottom+.1&&frame.left>=hero.left-.1&&frame.right<=hero.right+.1&&
-      Math.abs(frame.width-Math.min(hero.width,hero.height*ratio))<.15;
+      Math.abs(frame.width-Math.min(hero.width,hero.height*.88*ratio))<.15;
     });
    });
    assert.ok(fits,'frame fit '+width+'x'+height);
+   if(width===1280||width===1920){
+    const seam=await page.evaluate(()=>{
+     document.querySelector('.activity__body').style.background='#b54c03';
+     document.querySelector('.atvp-hero').style.background='#b54c03';
+     return document.querySelector('.atvp-hero').getBoundingClientRect().bottom;
+    });
+    for(const mode of ['light','standard','auto']){
+     const result=await page.evaluate(mode=>{
+      window.perf.onChange(mode);
+      return [window.__apple_tv_plus_ui.perfMode,document.body.classList.contains('atvp-light')];
+     },mode);
+     assert.equal(result[0],mode);
+     if(mode!=='auto')assert.equal(result[1],mode==='light');
+     await checkSeam(page,seam,width);
+    }
+   }
    const off=await page.evaluate(()=>{
     window.field.onChange('false');
     const rect=s=>document.querySelector(s).getBoundingClientRect();
@@ -100,6 +124,14 @@ const assert=require('node:assert/strict');
     assert.ok(result.spaced&&result.outline.every(x=>x==='none'));
     result.colors.forEach((color,i)=>assert.equal(color==='rgb(245, 245, 247)',index===i));
     if(index!==0)assert.equal(result.colors[0],'rgba(255, 255, 255, 0.16)');
+   }
+   if(width===1280||width===1920){
+    await page.evaluate(()=>{
+     const root=document.querySelector('.atvp-full');
+     root.style.cssText='position:fixed;top:0;left:0;right:0;height:100vh;background:#07080b';
+     root.innerHTML='<div class="activity__body"><div class="layer--wheight"><div class="full-start__background loaded" style="background:#b54c03"></div></div></div>';
+    });
+    await checkSeam(page,height*.92,width);
    }
    console.log('PASS',width,height,'4 font scales, hero on/off, focus and spacing');
   }
