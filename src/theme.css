@@ -616,3 +616,36 @@ body.atvp-ui.no--animation .card.hover,
 body.atvp-ui.no--animation .head__action.focus,
 body.atvp-ui.no--animation .full-start__button.focus,
 body.atvp-ui.no--animation .simple-button.focus { transform: none !important; will-change: auto !important; }
+
+/* Keep the score and genre list on one baseline, even with long translations. */
+body.atvp-ui .atvp-hero__meta { flex-wrap: nowrap; }
+body.atvp-ui .atvp-hero__rating { flex: none; }
+body.atvp-ui .atvp-hero__facts {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+body.atvp-ui .atvp-hero__overview { overflow-wrap: break-word; }
+@media (min-aspect-ratio: 19/10), (max-height: 540px) {
+    body.atvp-ui .atvp-hero__content { bottom: 3vh; }
+    body.atvp-ui .atvp-hero__title { font-size: 6vh; }
+    body.atvp-ui .atvp-hero__overview { -webkit-line-clamp: 1; }
+}
+
+/* Store tiles in Lampa 3.5.8: preserve native icons, prices and status flags. */
+body.atvp-ui .extensions__item--store { background-color: var(--atvp-surface); }
+body.atvp-ui .extensions__item--store.focus { background-color: #25324a; }
+body.atvp-ui .extensions__item--store.focus:after { border-color: #f5f5f7; z-index: 1; }
+body.atvp-ui .extensions__item--store .extensions__item-name { color: var(--atvp-primary); }
+
+/* Pointer users keep the same card geometry as remote users. */
+@media (hover: hover) and (pointer: fine) {
+    body.atvp-ui .card.selector, body.atvp-ui .head__action,
+    body.atvp-ui .items-line__more, body.atvp-ui .full-start__button { cursor: pointer; }
+    body.atvp-ui .atvp-hero__overview { color: #e2e6ee; font-size: .91em; }
+    body.atvp-ui .atvp-hero__meta { font-size: .82em; }
+    body.atvp-ui .atvp-home .card__age { font-size: .8em; color: #adb5c5; }
+}
+body.atvp-ui .atvp-hero__eyebrow { color: #c2cad8; }
+body.atvp-ui .atvp-home .card__title { overflow-wrap: anywhere; }

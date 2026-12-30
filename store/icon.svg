@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><linearGradient id="light" x2="1" y2="1"><stop stop-color="#b9fff0"/><stop offset="1" stop-color="#81a4ff"/></linearGradient></defs>
+<rect x="10" y="10" width="236" height="236" rx="57" fill="#0c1531"/>
+<path d="M48 170V86Q48 68 66 68H190Q208 68 208 86V170Q208 188 190 188H66Q48 188 48 170Z" fill="url(#light)"/>
+<path d="M48 157Q128 97 208 157V170Q208 188 190 188H66Q48 188 48 170Z" fill="#384eab"/>
+<path d="M48 170Q128 130 208 170Q208 188 190 188H66Q48 188 48 170Z" fill="#16255b"/>
+<circle cx="128" cy="114" r="24" fill="#fff"/>
+</svg>

@@ -1,13 +1,14 @@
 {
   "name": "lampa-apple-tv-plus-ui",
-  "version": "1.3.0",
+  "version": "1.4.1",
   "private": true,
-  "description": "Apple TV+ inspired presentation plugin for Lampa. apple.js has zero runtime dependencies; jsdom is used only by local tests.",
+  "description": "Horizon theme for Lampa. apple.js has zero runtime dependencies; jsdom is used only by local tests.",
   "scripts": {
     "build": "node scripts/build.cjs",
     "test": "node scripts/build.cjs && node --check apple.js && node tests/contracts.cjs && node tests/noshots-compat.cjs && node tests/runtime.cjs"
   },
   "devDependencies": {
-    "jsdom": "^26.1.0"
+    "jsdom": "^26.1.0",
+    "playwright-core": "^1.66.1"
   }
 }

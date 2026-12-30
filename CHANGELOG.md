@@ -1,3 +1,16 @@
+## 1.4.1 · Горизонт
+
+- Улучшена читаемость текста и навигация мышью.
+- Исправлены двойные разделители в путях к фоновым изображениям TMDB.
+
+## 1.4.0 · Горизонт (preview)
+
+- Rebind replaced shelves, drop removed cards and clear stale artwork during an empty reload.
+- Restore clipped focus through the native Lampa scroll instance on cached slide entry.
+- Fit long metadata on TV, support decimal commas and hide invalid scores.
+- Style Lampa 3.5.8 store tiles while preserving native actions and status.
+- Regression checks for reloading, focus recovery and Chrome viewport geometry.
+
 # Apple TV+ UI — 1.1.0, 2026-11-07
 
 Production build: `apple.js`. Original live build: `apple.original.js` (1.0.0).

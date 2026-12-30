@@ -1,16 +1,29 @@
-# Lampa — Apple TV-inspired theme
+# Горизонт · Lampa
 
-Install/update URL: https://danielfadeeev.github.io/lampa/apple.js
+![Иконка Горизонта](store/icon.png)
 
-Version 1.3.0. A self-contained presentation plugin with no runtime dependencies, external fonts, storage writes or playback/network setting overrides.
+Выбирайте кино прямо в ленте. Выделите постер пультом или наведите мышь, чтобы увидеть кадр, название, рейтинг и описание фильма. Светлая рамка показывает текущий выбор, а карточки остаются на месте.
 
-Includes a narrowly checked compatibility repair for the No Shots plugin's recursive PlayerPanel.render timer wrapper. The native panel getter and normal player lifecycle are preserved; no application restart is needed to stop the queued recursive callbacks.
+## Установка 1.4.1
 
-Sources: `src/theme.css` and `src/runtime.js`. Build: `node scripts/build.cjs`. Commit the generated `apple.js` together with the sources.
+1. Отключите другие темы, в том числе тестовую preview.js.
+2. В Lampa откройте **Настройки → Расширения → Добавить плагин**.
+3. Вставьте адрес и перезапустите приложение.
 
-The theme keeps native Lampa controls and posters, adds a cinematic hero, refines the detail screen and provides a high-contrast TV focus. Work is paused while hidden; catalogue-wide observation is removed after initialization; rapid navigation coalesces artwork requests. `window.__apple_tv_plus_ui.destroy()` releases observers, timers, handlers and injected styles.
+```text
+https://danielfadeeev.github.io/lampa/apple.js
+```
 
-Restart Lampa after updating from the legacy 1.0 build, which has no teardown interface. This theme does not guarantee a device-wide frame rate or change torrent download speeds.
+Для возврата к обычному оформлению отключите плагин и перезапустите Lampa. Если приложение показывает старую версию, замените адрес существующего плагина на https://danielfadeeev.github.io/lampa/apple.js?v=1.4.1.
 
-Tests: `npm install && npm test` (jsdom is a dev-only dependency; the shipped `apple.js` has none).
-Install URL with cache bypass: https://danielfadeeev.github.io/lampa/apple.js?v=1.3.0
+## Совместимость
+
+Тема использует изображения и описания текущего источника. При отсутствии фонового кадра используется загруженный постер. Штатные кнопки и навигация сохраняются. Доступность метаданных зависит от каталога. Плагин не добавляет источники воспроизведения или собственную аналитику.
+
+Встроена точечная коррекция известной рекурсии PlayerPanel.render в No Shots. Другие обёртки плеера не заменяются. На устройствах с отключённой анимацией переходы темы отключены.
+
+## Разработка
+
+Исходники находятся в src. Выполните npm ci, затем npm test. Для проверки пяти размеров экрана в установленном Chrome запустите node tests/layout.cjs. В коммит включайте собранный apple.js. Для выгрузки текущей темы из консоли вызовите window.__apple_tv_plus_ui.destroy().
+
+[История изменений](CHANGELOG.md)

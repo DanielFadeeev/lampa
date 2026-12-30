@@ -1,17 +1,17 @@
 /*
- * Apple TV+ presentation for Lampa 1.3.0 — Android TV / low-paint edition.
+ * Apple TV+ presentation for Lampa 1.4.1 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
  * templates/full/start_new.js, templates/items/line.js,
  * interaction/items/line/module/items.js and components/full.js
- * (re-audited 2026-12-24 against the upstream web build).
+ * (re-audited against Lampa 3.5.8, upstream 1930c98).
  * Rollback: disable this plugin and restart Lampa, or call its destroy() method.
  */
 (function () {
     'use strict';
 
-    var VERSION = '1.3.0';
+    var VERSION = '1.4.1';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var POSTER_RETIRE_MS = 280;
     var previous = window.__apple_tv_plus_ui;
@@ -33,7 +33,7 @@
         imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null, posterCard: null, posterURL: '',
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
         refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, posterTimer: 0, rowTimer: 0,
-        frame: 0, bootstrapAttempts: 0, mount: null,
+        alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
         homeObserverRoot: null, homeObserverMode: '', rowBodies: new WeakSet(), rowCount: 0,
         homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: new WeakSet(),
@@ -212,6 +212,8 @@
         card.addEventListener('load', focusedCardChange, true);
     }
     function disconnectHome() {
+        window.clearTimeout(state.alignTimer);
+        state.alignTimer = 0;
         cancelPaint(state.rowTimer);
         state.rowTimer = 0;
         window.clearTimeout(state.homeBootstrapTimer);
@@ -336,7 +338,7 @@
         } catch (ignore) { url = ''; }
         // Without a real backdrop the decoded native poster is the artwork:
         // never request the same poster again under another size.
-        return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\//, '/t/p/' + size + '/') : '';
+        return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\/+/, '/t/p/' + size + '/') : '';
     }
     function posterSource(card) {
         var image = card.querySelector('.card__img');
@@ -462,6 +464,7 @@
                 if (tmdb && typeof tmdb.getGenresNameFromIds === 'function') names = tmdb.getGenresNameFromIds(series ? 'tv' : 'movie', data.genre_ids) || [];
             }
         } catch (ignore) { names = []; }
+        if (!Array.isArray(names)) return [];
         return names.map(clean).filter(Boolean).slice(0, 2);
     }
     function shelfTitle(card) {
@@ -494,8 +497,8 @@
         var genres = genreNames(data, series);
         if (genres.length) facts.push(genres.join(', '));
         var factsText = facts.join('  ·  ');
-        var rating = Number(data.vote_average || 0);
-        var ratingText = rating > 0 && isFinite(rating) ? rating.toFixed(1) : '';
+        var rating = Number(String(data.vote_average || 0).replace(',', '.'));
+        var ratingText = rating > 0 && rating <= 10 && isFinite(rating) ? rating.toFixed(1) : '';
         var overview = clean(data.overview || data.description || '');
         if (overview.length > 300) overview = overview.slice(0, 300).replace(/\s+\S*$/, '') + '…';
         var shelf = shelfTitle(card);
@@ -576,11 +579,12 @@
     function homeMutations(records) {
         if (state.destroyed || document.hidden) return;
         var structural = false;
-        var late = false;
+        var late = false, removed = false;
         for (var i = 0; i < records.length; i++) {
             var record = records[i];
             if (closest(record.target, '[data-atvp-hero]')) continue;
             if (state.homeObserverMode === 'structural' && isRowBody(record.target)) {
+                if (record.removedNodes.length) removed = true;
                 for (var a = 0; a < record.addedNodes.length; a++) {
                     var added = record.addedNodes[a];
                     if (added.nodeType !== 1) continue;
@@ -595,6 +599,11 @@
             for (var k = 0; k < record.removedNodes.length && !structural; k++) {
                 if (meaningfulInsert(record.removedNodes[k])) structural = true;
             }
+        }
+        if (removed && state.root) {
+            pruneCardEvents();
+            if ((state.currentCard && !state.root.contains(state.currentCard)) ||
+                (state.pendingCard && !state.root.contains(state.pendingCard))) structural = true;
         }
         if (structural) scheduleRefresh();
         else if (late && state.root) {
@@ -629,6 +638,8 @@
             var body = root.querySelector('.activity__body');
             if (body) state.homeObserver.observe(body, { childList: true });
             if (state.scroll) {
+                // Lampa 3.5.8 wraps the main Scroll in a component div.
+                if (state.scroll.parentNode) state.homeObserver.observe(state.scroll.parentNode, { childList: true });
                 state.homeObserver.observe(state.scroll, { childList: true });
                 var content = state.scroll.querySelector('.scroll__content');
                 if (content) state.homeObserver.observe(content, { childList: true });
@@ -718,6 +729,27 @@
         if (url && url === state.loadedImageURL) showSlot(state.imageSlot);
         else { hideSlots(); showNativePoster(card); }
     }
+    // Cached activities can restore a Y offset measured before the hero
+    // existed. Wait for native transitions and only repair clipped focus.
+    function alignRestoredRow() {
+        state.alignTimer = 0;
+        if (state.destroyed || !state.homeActive || document.hidden || !state.scroll) return;
+        var card = state.scroll.querySelector('.card.focus');
+        var line = closest(card, '.items-line');
+        if (!line || !line.parentNode.classList.contains('scroll__body')) return;
+        var rect = (card.querySelector('.card__view') || card).getBoundingClientRect();
+        var box = state.scroll.getBoundingClientRect();
+        if (!rect.height || !box.height || (rect.top >= box.top - 2 && rect.bottom <= box.bottom + 2)) return;
+        try {
+            var active = Lampa.Activity.active();
+            var component = active && active.activity && active.activity.component;
+            var scroll = component && component.scroll;
+            if (active.component === 'main' && scroll && scroll.immediate && scroll.render &&
+                element(scroll.render(true)) === state.scroll && !(scroll.animated && scroll.animated())) {
+                scroll.immediate(line);
+            }
+        } catch (ignore) { /* older builds manage their own alignment */ }
+    }
     function refresh() {
         state.frame = 0;
         if (state.destroyed || document.hidden) return;
@@ -754,8 +786,16 @@
         }
         var scroll = root.querySelector('.activity__body .scroll');
         var firstCard = root.querySelector('.card');
-        if (!scroll || !firstCard) return;
-        if (state.hero && state.scroll !== scroll) {
+        if (!scroll || !firstCard) {
+            // A source reload can empty the row before the next batch arrives.
+            if (state.hero) {
+                detachHome();
+                state.root = root;
+                observeHome(root, true);
+            }
+            return;
+        }
+        if (state.hero && (state.scroll !== scroll || state.hero.parentNode !== root)) {
             detachHome();
             state.root = root;
         }
@@ -767,6 +807,7 @@
         observeHome(root, false);
         observeRows();
         var target = root.querySelector('.card.focus') || (state.currentCard && root.contains(state.currentCard) ? state.currentCard : firstCard);
+        if (resumed && !state.alignTimer) state.alignTimer = window.setTimeout(alignRestoredRow, 450);
         if (resumed && state.currentCard === target) syncStage();
         queueFocus(target, true);
     }

@@ -82,7 +82,7 @@ const vis = (n) => n.style.visibility;
     assert.match(q('.atvp-hero__facts').textContent, /2024.*Фильм.*Жанр1, Жанр2/);
     assert.equal(q('.atvp-hero__poster').style.visibility, 'visible', 'poster shown immediately');
     await sleep(320);
-    assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280//b1.jpg'], 'w1280 on 1080p');
+    assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280/b1.jpg'], 'w1280 on 1080p');
     t.finishImages(); await sleep(400);
     assert.equal(vis(q('.atvp-hero__poster')), 'hidden', 'canvas hidden after backdrop onload');
     assert.ok(t.d.querySelector('.atvp-hero img.atvp-image-visible'));
@@ -163,6 +163,44 @@ const vis = (n) => n.style.visibility;
     t.load(); await sleep(80); t.focus(c2[0]); await sleep(350);
     assert.match(t.requests[0], /\/w780\//);
     t.w.__apple_tv_plus_ui.destroy();
+    // Rebuild a live shelf without a new Activity event.
+    t = setup(1280);
+    const old = t.card(movie(90)), next = t.card(movie(91, {vote_average:'8,6'}));
+    const live = t.mainActivity([{title:'Live', cards:[old, next]}]);
+    const row = live.rowBodies[0];
+    t.load(); await sleep(120);
+    old.remove(); await sleep(180);
+    const ui = t.w.__apple_tv_plus_ui;
+    assert.equal(ui.boundCards.length, 1);
+    assert.equal(ui.currentCard, next);
+    assert.equal(ui.refs.ratingValue.textContent, '8.6');
+    row.replaceChildren(); await sleep(180);
+    assert.equal(ui.hero, null);
+    assert.equal(ui.boundCards.length, 0);
+    row.appendChild(t.card(movie(92, {vote_average:99}))); await sleep(180);
+    assert.equal(ui.refs.title.textContent, 'Фильм 92');
+    assert.equal(ui.refs.rating.hidden, true);
+    assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
+    ui.destroy();
+    // A cached Lampa slide may retain an offset from before hero insertion.
+    for (const clipped of [true, false]) {
+        t = setup(1920);
+        const selected = t.card(movie(93));
+        selected.classList.add('focus');
+        const page = t.mainActivity([{title:'Test', cards:[selected]}]);
+        const scroll = page.el.querySelector('.scroll');
+        const line = selected.closest('.items-line');
+        const moves = [];
+        const nativeScroll = {render:()=>scroll, immediate:node=>moves.push(node), animated:()=>false};
+        t.w.Lampa.Activity.active = () => ({component:'main',activity:{render:()=>page.el,component:{scroll:nativeScroll}}});
+        scroll.getBoundingClientRect = () => ({top:460, bottom:1060, height:600});
+        selected.querySelector('.card__view').getBoundingClientRect = () =>
+            ({top:clipped ? 300 : 520, bottom:clipped ? 600 : 820, height:300});
+        t.load(); await sleep(620);
+        assert.deepEqual(moves, clipped ? [line] : []);
+        t.w.__apple_tv_plus_ui.destroy();
+        t.dom.window.close();
+    }
     console.log('PASS runtime behaviour');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
