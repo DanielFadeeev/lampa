@@ -268,7 +268,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.6','1.5.7'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.7','1.5.8'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -316,9 +316,28 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     t.focus(series[3]);await sleep(470);t.finishImages();
     assert.equal(u.refs.images.filter(image=>image.hasAttribute('src')).length,1);
     const previousHome=t.activities.current, beforeBack=t.requests.length;
-    t.activities.current={component:'full',el:t.activity('full','')};u.refresh();await sleep(60);
+    const detail=t.activity('full','<div class="activity__body"><img class="full-start__background" src="/native.jpg"></div>');
+    detail.classList.add('activity--load');
+    let decodeCalls=0;
+    const bg=detail.querySelector('img');
+    bg.decode=()=>{decodeCalls++;return Promise.resolve()};
+    t.activities.current={component:'full',el:detail};u.refresh();await sleep(60);
+    detail.querySelector('.atvp-preview').insertAdjacentHTML('afterbegin','<img class="atvp-preview__wide" src="/hero.jpg">');
+    detail.classList.remove('activity--load');await sleep(30);
+    assert.equal(decodeCalls,1);
+    assert.ok(bg.classList.contains('atvp-pending'));
+    const oldFrame=u.bridge;
+    bg.classList.add('loaded');await sleep(20);
+    assert.equal(decodeCalls,1);
+    assert.equal(u.bridge,null);assert.equal(u.bridgeTimer,0);
+    assert.ok(!oldFrame.hasAttribute('src'));assert.equal(bg.getAttribute('src'),'/native.jpg');
+    assert.ok(!bg.classList.contains('atvp-pending'));
+
     assert.ok(u.refs.images.every(image=>!image.hasAttribute('src')));
     t.activities.current=previousHome;u.refresh();await sleep(100);
+    assert.ok(u.alignTimer);
+    t.d.dispatchEvent(new t.w.KeyboardEvent('keydown',{key:'ArrowDown'}));
+    assert.equal(u.alignTimer,0);
     assert.equal(t.requests.length,beforeBack+1);
     assert.equal(t.requests[beforeBack],t.requests[beforeBack-1]);
     u.destroy();t.dom.window.close();

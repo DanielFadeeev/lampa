@@ -1,5 +1,5 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.5.6 — Android TV / low-paint edition.
+ * Горизонт (Horizon) theme for Lampa 1.5.7 — Android TV / low-paint edition.
  * No storage writes, telemetry or external dependencies. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.6';
+    var VERSION = '1.5.7';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -689,6 +689,11 @@
         var code = event.keyCode || event.which;
         if (!state.homeActive || !state.root || !state.hero || document.hidden || state.keyTimer ||
             !((code >= 19 && code <= 22) || (code >= 37 && code <= 40) || /^Arrow(?:Left|Right|Up|Down)$/.test(event.key || ''))) return;
+        // A directional key gives native scrolling precedence over Back repair.
+        if (state.alignTimer) {
+            window.clearTimeout(state.alignTimer);
+            state.alignTimer = 0;
+        }
         // Compatibility fallback for custom controllers that only toggle the
         // focus class. One post-navigation read per key burst, never polling.
         state.keyTimer = paint(function () {
@@ -1027,6 +1032,7 @@
         state.alignTimer = 0;
         if (state.destroyed || !state.homeActive || document.hidden || !state.scroll) return;
         var card = state.scroll.querySelector('.card.focus');
+        if (!card || card !== state.currentCard || state.pendingCard) return;
         var line = closest(card, '.items-line');
         if (!line || !line.parentNode || !line.parentNode.classList || !line.parentNode.classList.contains('scroll__body')) return;
         var rect = (card.querySelector('.card__view') || card).getBoundingClientRect();
@@ -1105,6 +1111,8 @@
         window.clearTimeout(state.pendingTimer);
         state.pendingTimer = 0;
         window.clearTimeout(state.bridgeTimer);
+        state.bridgeTimer = 0;
+        if (state.light && state.bridge) state.bridge.removeAttribute('src');
         if (state.bridgeObserver) state.bridgeObserver.disconnect();
         if (state.bridge && state.bridge.parentNode) state.bridge.parentNode.removeChild(state.bridge);
         if (state.pendingBg) state.pendingBg.classList.remove('atvp-pending');
@@ -1124,6 +1132,10 @@
             state.bridge = frame;
         }
         var decoding = false;
+        var decoded = false;
+        var source = '';
+        // Hint only for the existing request. Never rewrite the native URL.
+        if (state.light && 'fetchPriority' in bg && !bg.complete) bg.fetchPriority = 'high';
         function reveal() {
             if (state.pendingBg !== bg || state.fullRoot !== root) return;
             window.clearTimeout(state.pendingTimer);
@@ -1131,7 +1143,7 @@
             state.bridgeObserver.disconnect();
             bg.classList.remove('atvp-pending');
             state.pendingBg = null;
-            if (state.bridge) state.bridgeTimer = window.setTimeout(releaseBridge, 350);
+            if (state.bridge && !state.light) state.bridgeTimer = window.setTimeout(releaseBridge, 350);
             else releaseBridge();
         }
         function check() {
@@ -1140,12 +1152,27 @@
                 releaseBridge();
                 return;
             }
-            if (decoding || !bg.classList.contains('loaded')) return;
-            decoding = true;
-            if (typeof bg.decode === 'function') {
-                try { bg.decode().then(reveal, reveal); return; } catch (ignore) {}
+            var loaded = bg.classList.contains('loaded');
+            var url = bg.getAttribute('src') || '';
+            if (source !== url) {
+                source = url;
+                decoding = decoded = false;
             }
-            reveal();
+            // Chromium can queue decoding during the native fetch. Keep
+            // the preview until BOTH the native load and decode have settled.
+            if (!loaded && !(state.light && url)) return;
+            if (decoded || typeof bg.decode !== 'function') {
+                if (loaded) reveal();
+                return;
+            }
+            if (decoding) return;
+            decoding = true;
+            function settled() {
+                if (state.pendingBg !== bg || source !== url || (bg.getAttribute('src') || '') !== url) return;
+                decoded = true;
+                if (bg.classList.contains('loaded')) reveal();
+            }
+            try { bg.decode().then(settled, settled); } catch (ignore) { settled(); }
         }
         // A third-party skin may never signal readiness or finish decode.
         state.pendingTimer = window.setTimeout(reveal, 4000);
@@ -1156,6 +1183,8 @@
     function clearPreview() {
         var preview = state.preview;
         if (preview && preview.parentNode) {
+            var unused = state.light && preview.querySelector('img');
+            if (unused) unused.removeAttribute('src');
             preview.parentNode.classList.remove('atvp-previewing');
             preview.parentNode.removeChild(preview);
         }
