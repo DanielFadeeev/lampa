@@ -112,6 +112,23 @@ async function checkSeam(page,y,width) {
     window.__apple_tv_plus_ui.refresh();
    });
    await page.waitForSelector('.atvp-full');
+   await page.evaluate(()=>{
+    const style=document.createElement('style');
+    style.textContent='.activity{transition:opacity .3s;opacity:0}.activity--active{opacity:1}';
+    document.head.appendChild(style);
+    const home=document.querySelector('.atvp-home'), full=document.querySelector('.atvp-full');
+    const wasActive=home.classList.contains('activity--active');
+    for(const entering of [false,true,false]){
+     home.classList.toggle('activity--active',!entering);
+     full.classList.toggle('activity--active',entering);
+     for(const slide of [home,full]){
+      const css=getComputedStyle(slide);
+      if(css.transitionDuration!=='0s'||Number(css.opacity)!==Number(slide.classList.contains('activity--active')))throw Error('Slide overlap');
+     }
+    }
+    style.remove();
+    home.classList.toggle('activity--active',wasActive);
+   });
    for(const index of [0,1,2,-1]){
     const result=await page.evaluate(i=>{
      const buttons=Array.from(document.querySelectorAll('.full-start__button'));

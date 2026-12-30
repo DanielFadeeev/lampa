@@ -141,7 +141,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     t.activities.current = { component: 'full', id:60, card:portrait.card_data, el: full };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(60);
     assert.ok(full.classList.contains('atvp-full'));
-    assert.ok(home.el.classList.contains('atvp-hold'));
+    assert.ok(!home.el.classList.contains('atvp-hold'), 'no second screen behind detail preview');
     assert.equal(full.querySelector('.atvp-preview__title').textContent, 'Фильм 60');
     assert.equal(full.querySelector('.selector'), null);
     const warm=[];
@@ -253,7 +253,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.2','1.5.3'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.3','1.5.4'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -300,8 +300,12 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     await sleep(175);t.finishImages();assert.match(t.requests[5],/w780/);
     t.focus(series[3]);await sleep(470);t.finishImages();
     assert.equal(u.refs.images.filter(image=>image.hasAttribute('src')).length,1);
+    const previousHome=t.activities.current, beforeBack=t.requests.length;
     t.activities.current={component:'full',el:t.activity('full','')};u.refresh();await sleep(60);
     assert.ok(u.refs.images.every(image=>!image.hasAttribute('src')));
+    t.activities.current=previousHome;u.refresh();await sleep(100);
+    assert.equal(t.requests.length,beforeBack+1);
+    assert.equal(t.requests[beforeBack],t.requests[beforeBack-1]);
     u.destroy();t.dom.window.close();
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);

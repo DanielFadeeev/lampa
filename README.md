@@ -1,4 +1,4 @@
-# Горизонт · Lampa 1.5.2
+# Горизонт · Lampa 1.5.3
 
 <img src="store/icon.svg" width="96" alt="Горизонт">
 

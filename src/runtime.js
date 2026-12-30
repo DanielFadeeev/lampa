@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.5.2 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.3 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.2';
+    var VERSION = '1.5.3';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -32,7 +32,7 @@
         version: VERSION, destroyed: false, started: false,
         root: null, fullRoot: null, hero: null, scroll: null, refs: null, homeActive: false,
         currentCard: null, pendingCard: null, observedCard: null, heroSignature: '',
-        imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
+        resumeURL: '', imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
         refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
         alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
@@ -294,7 +294,7 @@
         if (state.hero && state.hero.parentNode) state.hero.parentNode.removeChild(state.hero);
         state.root = state.scroll = state.hero = state.refs = state.currentCard = null;
         state.homeActive = false;
-        state.imageURL = state.loadedImageURL = state.heroSignature = '';
+        state.resumeURL = state.imageURL = state.loadedImageURL = state.heroSignature = '';
         state.failedImageURL = '';
         state.imageRetryAfter = 0;
     }
@@ -306,7 +306,10 @@
         clearFocus();
         clearCardEvents();
         cancelImage();
-        if (state.light) clearFrames();
+        if (state.light) {
+            state.resumeURL = state.loadedImageURL;
+            clearFrames();
+        }
         disconnectCard();
         disconnectHome();
         // The next activation must re-evaluate the selected card from scratch.
@@ -561,7 +564,9 @@
             state.stats.heroUpdates++;
         }
         window.clearTimeout(state.imageTimer);
-        if (!desiredArtwork || desiredArtwork === state.loadedImageURL || cachedFrame(desiredArtwork)) {
+        var restoring = state.light && desiredArtwork === state.resumeURL;
+        state.resumeURL = '';
+        if (restoring || !desiredArtwork || desiredArtwork === state.loadedImageURL || cachedFrame(desiredArtwork)) {
             updateImage(card);
             return;
         }
@@ -1055,8 +1060,7 @@
         }
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             stopWarmup();
-            // Lampa leaves the outgoing slide mounted for 200 ms. Its geometry
-            // must not revert while the native opacity transition is running.
+            // Keep the outgoing slide hidden until Lampa destroys it.
             if (!active || root === state.fullRoot) state.fullRoot.classList.remove('atvp-full');
             state.fullRoot = null;
         }
@@ -1073,7 +1077,7 @@
             !state.fullRoot.classList.contains('activity--load'))) clearPreview();
         if (leavingHome && state.fullRoot && state.fullRoot.classList.contains('activity--load')) previewDetail(active);
         if (state.root) {
-            if (state.fullRoot && state.fullRoot.classList.contains('activity--load') &&
+            if (!state.preview && state.fullRoot && state.fullRoot.classList.contains('activity--load') &&
                 (leavingHome || state.root.classList.contains('atvp-hold')) && state.activityObserver) {
                 if (!state.root.classList.contains('atvp-hold')) state.root.classList.add('atvp-hold');
             } else if (state.root.classList.contains('atvp-hold')) state.root.classList.remove('atvp-hold');

@@ -137,20 +137,16 @@ body.atvp-ui .activity.atvp-hold {
     opacity: 1 !important;
     pointer-events: none;
 }
+/* Never blend two interactive slides. Native Back removes the outgoing
+   slide after 200ms, earlier than the end of a standard artwork fade. */
 body.atvp-ui .activity.atvp-home,
-body.atvp-ui .activity.atvp-full { transition: opacity .32s ease; }
-body.atvp-ui .activity.atvp-full > .activity__body {
-    transition: opacity .32s ease !important;
+body.atvp-ui .activity.atvp-full {
+    background: #07080b;
+    transition: none !important;
+    animation: none !important;
 }
-body.atvp-ui .activity.atvp-full .full-start__background.loaded { transition-duration: .32s; }
-body.atvp-ui.no--animation .activity.atvp-full > .activity__body,
-body.atvp-ui.no--animation .activity.atvp-home,
-body.atvp-ui.no--animation .activity.atvp-full { transition: none !important; }
-@media (prefers-reduced-motion: reduce) {
-    body.atvp-ui .activity.atvp-full > .activity__body,
-    body.atvp-ui .activity.atvp-home,
-    body.atvp-ui .activity.atvp-full { transition: none !important; }
-}
+body.atvp-ui .activity.atvp-full { overflow: hidden; }
+body.atvp-ui .activity.atvp-full:not(.activity--active) { pointer-events: none; }
 
 /* The focus ring fades without resizing a card or repainting a moving shadow. */
 body.atvp-ui .card {
@@ -692,6 +688,7 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
 @media (min-width: 790px) {
     /* A plain gradient layer between backdrop and content: no mask, no seam. */
     body.atvp-ui .atvp-full .activity__body > .layer--wheight { position: relative; isolation: isolate; }
+    body.atvp-ui .atvp-preview:before,
     body.atvp-ui .atvp-full .activity__body > .layer--wheight:before {
         content: "";
         position: absolute;
@@ -744,7 +741,7 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
         margin: 0;
         pointer-events: none;
     }
-    body.atvp-ui .atvp-full .full-start__background.loaded:not([src*="img_broken"]) ~ .scroll .full-start-new__left { display: none; }
+    body.atvp-ui .atvp-full .full-start__background:not([src*="img_broken"]) ~ .scroll .full-start-new__left { display: none; }
     body.atvp-ui .atvp-full .full-start-new__left .full-start-new__poster {
         position: absolute;
         top: 0;
@@ -894,8 +891,7 @@ body.atvp-ui .extensions__item--store .extensions__item-name { color: #f5f5f7; c
 }
 
 /* Instant read-only detail surface, visible only during native loading. */
-body.atvp-ui .activity.atvp-previewing { transition: none; }
-body.atvp-ui .activity.atvp-previewing > .activity__body { transition: none !important; }
+body.atvp-ui .activity.atvp-previewing .full-start__background { transition: none !important; }
 body.atvp-ui .atvp-preview { display: none; }
 body.atvp-ui .activity--load > .atvp-preview {
     display: flex;
@@ -914,7 +910,8 @@ body.atvp-ui .atvp-preview > img {
     top: 0;
     right: 0;
     width: 100%;
-    height: 100%;
+    height: 100vh;
+    opacity: .94;
     object-fit: cover;
     object-position: center 25%;
 }
@@ -924,14 +921,18 @@ body.atvp-ui .atvp-preview > .atvp-preview__poster {
     object-position: center 10%;
 }
 body.atvp-ui .atvp-preview:before {
+    z-index: 1;
+}
+@media (max-width: 789px) {
+body.atvp-ui .atvp-preview:before {
     content: "";
     position: absolute;
-    z-index: 1;
     top: 0;
     left: 0;
     bottom: 0;
     right: 0;
     background: linear-gradient(0deg,#07080b 10%,rgba(7,8,11,0) 65%),linear-gradient(90deg,#07080b 0%,rgba(7,8,11,.76) 40%,rgba(7,8,11,.05) 80%);
+}
 }
 body.atvp-ui .atvp-preview__copy {
     z-index: 2;
