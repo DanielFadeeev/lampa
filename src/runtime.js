@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.5.4 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.5 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.4';
+    var VERSION = '1.5.5';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -285,7 +285,6 @@
         disconnectHome();
         state.cardObserver = state.homeObserver = null;
         if (state.root) {
-            state.root.classList.remove('atvp-hold');
             state.root.classList.remove('atvp-home');
             state.root.classList.remove('atvp-no-hero');
         }
@@ -716,10 +715,16 @@
         }
         if (state.activityObserver) state.activityObserver.disconnect();
         else state.activityObserver = new MutationObserver(function (records) {
+            // Hand off the existing image in the same microtask as the native body.
+            if (state.preview && state.fullRoot && !state.fullRoot.classList.contains('activity--load')) {
+                cancelRefresh();
+                refresh();
+                return;
+            }
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|hold)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|hold)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|previewing)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|previewing)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
             })) scheduleRefresh();
         });
@@ -891,7 +896,7 @@
         if (state.destroyed || document.hidden) return;
         // These signals run after Lampa has made the destination slide active.
         // Apply before the browser paints, not after a 160ms debounce.
-        if (event && (event.type === 'start' || event.type === 'archive')) {
+        if (event && (event.type === 'start' || event.type === 'archive' || event.type === 'create' && (activeActivity() || {}).component === 'full')) {
             cancelRefresh();
             refresh();
         } else scheduleRefresh();
@@ -982,29 +987,52 @@
         state.warmTimer = window.setTimeout(function () { next(); next(); }, 180);
     }
     function releaseBridge() {
+        window.clearTimeout(state.bridgeTimer);
         if (state.bridgeObserver) state.bridgeObserver.disconnect();
         if (state.bridge && state.bridge.parentNode) state.bridge.parentNode.removeChild(state.bridge);
-        state.bridge = state.bridgeObserver = null;
+        if (state.pendingBg) state.pendingBg.classList.remove('atvp-pending');
+        state.pendingBg = state.bridge = state.bridgeObserver = null;
     }
-    // Native controls can become ready before the backdrop on TV WebView.
+    // Only the image waits for decoding. The native controls stay usable.
     function retainBackdrop(root) {
         var bg = root.querySelector('.full-start__background');
-        if (!bg) return;
-        bg.classList.add('atvp-ready');
+        if (!bg || !window.MutationObserver) return;
         var frame = state.preview.querySelector('.atvp-preview__wide');
-        if (!frame || bg.classList.contains('loaded') || window.innerWidth < 790 || !window.MutationObserver) return;
         releaseBridge();
-        frame.className = 'atvp-bridge';
-        bg.parentNode.insertBefore(frame, bg);
-        state.bridge = frame;
-        state.bridgeObserver = new window.MutationObserver(function () {
-            if (bg.classList.contains('loaded') || bg.classList.contains('dim') ||
-                (bg.getAttribute('src') || '').indexOf('img_broken') >= 0) releaseBridge();
-        });
+        state.pendingBg = bg;
+        bg.classList.add('atvp-pending');
+        if (frame && window.innerWidth >= 790) {
+            frame.className = 'atvp-bridge';
+            bg.parentNode.insertBefore(frame, bg);
+            state.bridge = frame;
+        }
+        var decoding = false;
+        function reveal() {
+            if (state.pendingBg !== bg || state.fullRoot !== root) return;
+            state.bridgeObserver.disconnect();
+            bg.classList.remove('atvp-pending');
+            state.pendingBg = null;
+            if (state.bridge) state.bridgeTimer = window.setTimeout(releaseBridge, 350);
+            else releaseBridge();
+        }
+        function check() {
+            if (state.pendingBg !== bg) return;
+            if (bg.classList.contains('dim') || (bg.getAttribute('src') || '').indexOf('img_broken') >= 0) {
+                releaseBridge();
+                return;
+            }
+            if (decoding || !bg.classList.contains('loaded')) return;
+            decoding = true;
+            if (typeof bg.decode === 'function') {
+                try { bg.decode().then(reveal, reveal); return; } catch (ignore) {}
+            }
+            reveal();
+        }
+        state.bridgeObserver = new window.MutationObserver(check);
         state.bridgeObserver.observe(bg, { attributes: true, attributeFilter: ['class', 'src'] });
+        check();
     }
     function clearPreview() {
-        window.clearTimeout(state.previewTimer);
         var preview = state.preview;
         if (preview && preview.parentNode) {
             preview.parentNode.classList.remove('atvp-previewing');
@@ -1017,10 +1045,10 @@
     function previewDetail(active) {
         var target = active.card || {};
         var id = active.id || target.id;
-        if (!id || !state.root || !state.fullRoot || !state.activityObserver) return;
+        if (!state.fullRoot || state.preview || target.adult || target.blocked) return;
         var card = state.currentCard;
-        if (!card || ((target.title || target.name) && (target.title || target.name) !== (cardData(card).title || cardData(card).name)) || String(cardData(card).id) !== String(id)) {
-            var cards = state.root.querySelectorAll('.card');
+        if (!id || !card || ((target.title || target.name) && (target.title || target.name) !== (cardData(card).title || cardData(card).name)) || String(cardData(card).id) !== String(id)) {
+            var cards = state.root && id ? state.root.querySelectorAll('.card') : [];
             card = null;
             for (var i = 0; i < cards.length; i++) {
                 var candidate = cardData(cards[i]);
@@ -1031,15 +1059,14 @@
                 }
             }
         }
-        if (!card) return;
-        var data = cardData(card);
+        var data = card ? cardData(card) : target;
+        if (data.adult || data.blocked) return;
         var title = clean(data.title || data.name);
-        if (!title || data.adult || data.blocked || target.adult || target.blocked) return;
         var panel = make('div', 'atvp-preview');
         panel.setAttribute('aria-hidden', 'true');
-        var wide = card === state.currentCard && state.refs && state.loadedImageURL &&
+        var wide = card && card === state.currentCard && state.refs && state.loadedImageURL &&
             state.loadedImageURL === artwork(data) && state.refs.images[state.imageSlot];
-        var source = wide || card.querySelector('.card__img');
+        var source = wide || card && card.querySelector('.card__img');
         if (source && source.complete && source.naturalWidth && source.src && source.src.indexOf('img_broken') < 0) {
             var image = make('img', wide ? 'atvp-preview__wide' : 'atvp-preview__poster');
             image.alt = '';
@@ -1048,18 +1075,18 @@
         }
         var copy = make('div', 'atvp-preview__copy');
         var year = String(data.release_date || data.first_air_date || data.year || '').slice(0,4);
-        var genres = genreNames(data, isSeries(data, card));
+        var genres = genreNames(data, card ? isSeries(data, card) : !!data.first_air_date);
         if (/^\d{4}$/.test(year)) genres.unshift(year);
         copy.appendChild(make('div','atvp-preview__meta',genres.join('  ·  ')));
         copy.appendChild(make('div','atvp-preview__title',title));
+        var actions = make('div','atvp-preview__actions');
+        for (var j = 0; j < 3; j++) actions.appendChild(make('span','atvp-preview__action'));
+        copy.appendChild(actions);
         copy.appendChild(make('div','atvp-preview__text',clean(data.overview || data.description)));
         panel.appendChild(copy);
         state.preview = panel;
         active.root.appendChild(panel);
         active.root.classList.add('atvp-previewing');
-        state.previewTimer = window.setTimeout(function () {
-            if (state.preview === panel) panel.classList.add('atvp-slow');
-        }, 1000);
     }
     function refresh() {
         state.frame = 0;
@@ -1070,8 +1097,6 @@
         hookLampa();
         var active = activeActivity();
         var root = active && active.root;
-        var leavingHome = state.lastActivity === state.root && !!state.root;
-        state.lastActivity = root;
         // Activity events alone suffice when all banner work is disabled.
         // Retain the navigation fallback only for hosts without a listener API.
         if (state.heroEnabled || (active && active.component === 'full') || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
@@ -1097,13 +1122,7 @@
         }
         if (state.preview && (state.preview.parentNode !== state.fullRoot || !state.fullRoot ||
             !state.fullRoot.classList.contains('activity--load'))) clearPreview();
-        if (leavingHome && state.fullRoot && state.fullRoot.classList.contains('activity--load')) previewDetail(active);
-        if (state.root) {
-            if (!state.preview && state.fullRoot && state.fullRoot.classList.contains('activity--load') &&
-                (leavingHome || state.root.classList.contains('atvp-hold')) && state.activityObserver) {
-                if (!state.root.classList.contains('atvp-hold')) state.root.classList.add('atvp-hold');
-            } else if (state.root.classList.contains('atvp-hold')) state.root.classList.remove('atvp-hold');
-        }
+        if (state.fullRoot && state.fullRoot.classList.contains('activity--load') && !state.preview) previewDetail(active);
         if (!active || active.component !== 'main' || !root) {
             if (state.root) {
                 if (!document.documentElement.contains(state.root)) detachHome();
@@ -1196,7 +1215,7 @@
         detachHome();
         var cached = document.querySelectorAll('.atvp-full');
         for (var j = 0; j < cached.length; j++) cached[j].classList.remove('atvp-full');
-        state.lastActivity = state.fullRoot = state.mount = null;
+        state.fullRoot = state.mount = null;
         bindHeroInput(false);
         document.removeEventListener('visibilitychange', visibilityChange);
         document.removeEventListener('DOMContentLoaded', start);

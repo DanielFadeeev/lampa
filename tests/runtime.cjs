@@ -144,6 +144,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.ok(!home.el.classList.contains('atvp-hold'), 'no second screen behind detail preview');
     assert.equal(full.querySelector('.atvp-preview__title').textContent, 'Фильм 60');
     assert.equal(full.querySelector('.selector'), null);
+    assert.equal(full.querySelectorAll('.atvp-preview__action').length,3);
     const warm=[];
     t.w.Lampa.Api.sources.tmdb.img=(path,size)=>'https://example.com/'+size+path;
     t.w.Image=function(){warm.push(this)};
@@ -157,8 +158,15 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.ok(!home.el.classList.contains('atvp-hold'));
     assert.equal(full.querySelector('.atvp-preview'),null);
     assert.ok(full.querySelector('.atvp-bridge'));
-    full.querySelector('.full-start__background').classList.add('loaded');
+    const nativeBg=full.querySelector('.full-start__background');
+    let decoded;
+    nativeBg.decode=()=>new Promise(resolve=>{decoded=resolve});
+    nativeBg.classList.add('loaded');
     await sleep(20);
+    assert.ok(nativeBg.classList.contains('atvp-pending'));
+    decoded();await sleep(20);
+    assert.ok(!nativeBg.classList.contains('atvp-pending'));
+    await sleep(360);
     assert.equal(full.querySelector('.atvp-bridge'),null);
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
@@ -259,7 +267,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.4','1.5.5'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.5','1.5.6'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

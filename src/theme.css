@@ -132,11 +132,6 @@ body.atvp-ui .atvp-full > .activity__body {
     transition: none !important;
 }
 
-/* Keep the source slide behind the native loader until details arrive. */
-body.atvp-ui .activity.atvp-hold {
-    opacity: 1 !important;
-    pointer-events: none;
-}
 /* Never blend two interactive slides. Native Back removes the outgoing
    slide after 200ms, earlier than the end of a standard artwork fade. */
 body.atvp-ui .activity.atvp-home,
@@ -893,7 +888,8 @@ body.atvp-ui .extensions__item--store .extensions__item-name { color: #f5f5f7; c
 }
 
 /* Instant read-only detail surface, visible only during native loading. */
-body.atvp-ui .activity.atvp-previewing .full-start__background { transition: none !important; }
+body.atvp-ui .activity.atvp-full .full-start__background.atvp-pending,
+body.atvp-ui .activity.atvp-previewing .full-start__background { opacity: 0 !important; transition: none !important; }
 body.atvp-ui .atvp-preview { display: none; }
 body.atvp-ui .activity--load > .atvp-preview {
     display: flex;
@@ -953,16 +949,29 @@ body.atvp-ui .atvp-preview__title, body.atvp-ui .atvp-preview__text {
 body.atvp-ui .atvp-preview__title { font-size: 3em; font-weight: 700; line-height: 1.06; letter-spacing: -.04em; }
 body.atvp-ui .atvp-preview__text { margin-top: 1.4em; line-height: 1.45; color: #dddfe5; -webkit-line-clamp: 3; }
 body.atvp-ui .activity--load.atvp-previewing > .activity__loader { display: none !important; }
-body.atvp-ui .atvp-preview.atvp-slow:after {
-    content: "…";
-    position: absolute;
-    left: 4vw;
-    bottom: 14%;
-    z-index: 2;
-    font-size: 2em;
+body.atvp-ui .atvp-preview__actions { display: flex; margin-top: 1.6em; }
+@media (min-width: 790px) and (min-aspect-ratio: 4/3) {
+    body.atvp-ui .atvp-preview__copy { margin: 0 4.5vw 27vh; }
+    body.atvp-ui .atvp-preview__actions,
+    body.atvp-ui .atvp-preview__text { position: absolute; left: 4.5vw; margin: 0; }
+    body.atvp-ui .atvp-preview__actions { top: 51vh; font-size: 1.2em; }
+    body.atvp-ui .atvp-preview__text { top: 79vh; left: 2vw; width: 70%; -webkit-line-clamp: 2; }
 }
+body.atvp-ui .atvp-preview__action {
+    width: 9em;
+    height: 2.8em;
+    border-radius: 2em;
+    background: rgba(245,245,247,.14);
+}
+body.atvp-ui .atvp-preview__action:first-child { background: rgba(245,245,247,.24); }
+body.atvp-ui .atvp-preview__action + .atvp-preview__action { margin-left: .7em; }
+body.atvp-ui .atvp-preview__title:empty, body.atvp-ui .atvp-preview__text:empty {
+    background: rgba(245,245,247,.14);
+    border-radius: .25em;
+    height: 1em;
+    width: 70%;
+}
+body.atvp-ui .atvp-preview__text:empty { width: 86%; }
 @media (max-aspect-ratio: 1/1) {
     body.atvp-ui .atvp-preview__copy { width: 90%; font-size: 3vw; }
 }
-
-body.atvp-ui .activity.atvp-full .full-start__background.loaded.atvp-ready:not(.dim) { transition: none !important; }
