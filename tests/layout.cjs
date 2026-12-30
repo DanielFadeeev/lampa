@@ -49,7 +49,7 @@ const assert=require('node:assert/strict');
    assert.ok(!off[0]&&Math.abs(off[1])<.1&&Math.abs(off[2])<.1&&off[3],JSON.stringify(off));
    const checks=await page.evaluate(()=>{
     const card=document.querySelector('.card');
-    card.innerHTML='<div class="card__view" style="position:relative;height:10em"><div class="card__quality" style="position:absolute;background:#ffe216;left:-.8em"><div>BDRIP</div></div><div class="card__vote" style="position:absolute">7.9</div></div>';
+    card.innerHTML='<div class="card__view" style="position:relative;height:10em"><div class="card__quality" style="position:absolute;background:#ffe216;left:-.8em"><div>BDRIP</div></div><div class="card__type" style="position:absolute">TV</div><div class="card__icons" style="position:absolute"></div><div class="card__vote" style="position:absolute">7.9</div></div>';
     const box=s=>card.querySelector(s).getBoundingClientRect();
     const q=box('.card__quality'),v=box('.card__vote'),poster=box('.card__view');
     const row=document.createElement('div');
@@ -60,7 +60,7 @@ const assert=require('node:assert/strict');
     const normal=size.color!==size.backgroundColor;
     row.classList.add('focus');
     return [normal,size.color==='rgb(17, 19, 24)',size.backgroundColor==='rgb(245, 245, 247)',
-     q.left>=poster.left&&q.right<=poster.right&&q.bottom<=v.top,
+     q.right<=box('.card__type').left&&q.bottom<=box('.card__icons').top&&q.left>=poster.left&&q.left<poster.left+poster.width*.15&&q.top>=poster.top&&q.top<poster.top+poster.height*.15&&q.right<=poster.right&&q.bottom<=v.top,
      getComputedStyle(card.querySelector('.card__quality')).backgroundColor!=='rgb(255, 226, 22)',
      !window.__apple_tv_plus_ui.inputBound,poster.width>=(innerWidth<=innerHeight ? innerWidth*.25 : Math.min(innerHeight*.19,innerWidth*.165))];
    });

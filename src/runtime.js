@@ -1,5 +1,5 @@
 /*
- * Horizon theme for Lampa 1.4.4 — Android TV / low-paint edition.
+ * Horizon theme for Lampa 1.5.0 — Android TV / low-paint edition.
  * Local presentation only: no Storage writes, accounts, API overrides, telemetry,
  * controller replacement, fabricated media capabilities or external dependencies.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.4.4';
+    var VERSION = '1.5.0';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var HERO_KEY = 'atvp_hero_enabled';
     var previous = window.__apple_tv_plus_ui;
@@ -262,16 +262,20 @@
         var hero = make('section', 'atvp-hero');
         hero.setAttribute('aria-hidden', 'true');
         hero.setAttribute('data-atvp-hero', 'true');
+        var stage = make('div', 'atvp-hero__stage');
+        hero.appendChild(stage);
         var images = [make('img', 'atvp-hero__art'), make('img', 'atvp-hero__art')];
         images.forEach(function (image) {
             image.alt = '';
             image.draggable = false;
             image.decoding = 'async';
             image.style.visibility = 'hidden';
-            hero.appendChild(image);
+            stage.appendChild(image);
         });
         var cover = make('img', 'atvp-hero__cover');
         cover.alt = '';
+        cover.decoding = 'async';
+        cover.onerror = function () { cover.hidden = true; };
         cover.hidden = true;
         hero.appendChild(cover);
         hero.appendChild(make('div', 'atvp-hero__shade'));
@@ -452,7 +456,8 @@
         var data = cardData(card);
         var titleNode = card.querySelector('.card__title') || card.querySelector('.card__promo-title');
         var title = clean(data.title || data.name || (titleNode && titleNode.textContent) || '');
-        if (state.currentCard !== card) {
+        if (state.currentCard !== card || state.coverID !== data.id) {
+            state.coverID = data.id;
             state.refs.cover.hidden = true;
             state.refs.cover.removeAttribute('src');
             state.imageSettled = false;

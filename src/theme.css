@@ -220,17 +220,32 @@ body.atvp-ui .keyboard-key.focus:after {
 }
 body.atvp-ui .card .card__quality {
     left: .65em !important;
-    bottom: 3em !important;
+    top: .65em !important;
+    bottom: auto !important;
     padding: .24em .46em !important;
     font-size: .78em;
     font-weight: 600;
     line-height: 1.2;
-    max-width: 84%;
+    max-width: 54%;
     box-sizing: border-box;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
+body.atvp-ui .card .card__type {
+    left: auto !important;
+    right: .65em !important;
+    top: .65em !important;
+    font-size: .78em;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: .24em .4em;
+    max-width: 32%;
+    overflow: hidden;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+body.atvp-ui .card .card__icons { top: 2.25em; }
 body.atvp-ui .card .card__quality > div {
     background: transparent !important;
     color: inherit !important;
@@ -456,7 +471,7 @@ body.atvp-ui .atvp-full .full-start__background.dim { opacity: .13; }
 
 /* Lampa offsets .wrap__content by the 2.75em header. Both edges use the
    same band inside that remaining viewport, including on font changes. */
-body.atvp-ui .atvp-home { --atvp-hero-height: 43vh; }
+body.atvp-ui .atvp-home { --atvp-hero-height: 45vh; }
 body.atvp-ui .atvp-home.atvp-no-hero .atvp-main-scroll {
     top: 0 !important;
     height: 100% !important;
@@ -497,6 +512,13 @@ body.atvp-ui .atvp-hero {
     z-index: 1;
     background: linear-gradient(110deg,#111722,#07080b 74%);
 }
+body.atvp-ui .atvp-hero__stage {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    left: 23%;
+}
 body.atvp-ui .atvp-hero__art {
     position: absolute;
     right: 0;
@@ -511,12 +533,17 @@ body.atvp-ui .atvp-hero__art {
 body.atvp-ui .atvp-hero__art.atvp-image-visible { opacity: .98; }
 body.atvp-ui .atvp-hero__cover {
     position: absolute;
-    top: 9%;
-    height: 80%;
-    width: 24%;
-    right: 5%;
-    object-fit: contain;
-    z-index: 2;
+    top: 0;
+    height: 100%;
+    width: 54%;
+    right: 0;
+    object-fit: cover;
+    object-position: center 10%;
+}
+body.atvp-ui .atvp-hero__cover:not([hidden]) ~ .atvp-hero__shade {
+    background: linear-gradient(180deg,rgba(7,8,11,.96),rgba(7,8,11,0) 20%),
+        linear-gradient(0deg,#07080b,rgba(7,8,11,0) 38%),
+        linear-gradient(90deg,#090c12 0%,#101620 46%,rgba(16,22,32,.66) 54%,rgba(16,22,32,0) 72%);
 }
 body.atvp-ui .atvp-hero__cover[hidden] { display: none !important; }
 body.atvp-ui .atvp-home:not(.atvp-no-hero) .atvp-main-scroll {
@@ -528,8 +555,8 @@ body.atvp-ui .atvp-hero__shade {
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(0deg,var(--atvp-bg) 0%,rgba(7,8,11,.72) 12%,rgba(7,8,11,0) 52%),
-                linear-gradient(90deg,rgba(7,8,11,.96) 0%,rgba(7,8,11,.72) 35%,rgba(7,8,11,0) 84%);
+    background: linear-gradient(0deg,var(--atvp-bg) 0%,rgba(7,8,11,.55) 12%,rgba(7,8,11,0) 42%),
+                linear-gradient(90deg,#090c12 0%,#0c1018 23%,rgba(12,16,24,.83) 35%,rgba(12,16,24,.58) 50%,rgba(12,16,24,0) 76%);
     z-index: 1;
 }
 body.atvp-ui .atvp-hero__content {
@@ -537,11 +564,11 @@ body.atvp-ui .atvp-hero__content {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: center;
     height: 100%;
-    width: 72%;
+    width: 60%;
     max-width: 66em;
-    padding: 3vh 3.5vw 3.5vh;
+    padding: 4vh 4vw 3.5vh;
     font-size: calc(1.5vh + .3em);
     z-index: 2;
 }
@@ -560,7 +587,7 @@ body.atvp-ui .atvp-hero__eyebrow {
 body.atvp-ui .atvp-hero__eyebrow[hidden] { display: none !important; }
 body.atvp-ui .atvp-hero__title {
     color: var(--atvp-primary);
-    font-size: 2.85em;
+    font-size: 2.95em;
     font-weight: 700;
     line-height: 1.08;
     letter-spacing: -.04em;
@@ -593,7 +620,7 @@ body.atvp-ui .atvp-hero__overview {
     font-size: .92em;
     line-height: 1.4;
     margin-top: .8em;
-    max-width: 35em;
+    max-width: 32em;
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -657,6 +684,7 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
         background: transparent;
     }
     body.atvp-ui .atvp-full .full-start-new__body {
+        position: relative;
         box-sizing: border-box;
         min-height: 60vh;
         padding: 2.6em 2.5em 2.8em;
@@ -666,15 +694,44 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
     body.atvp-ui .atvp-full .full-start-new__left {
         display: block;
         position: absolute;
-        right: 6%;
-        top: 10%;
-        width: 20vw;
-        max-width: 31vh;
+        right: 0;
+        top: 0;
+        width: 52%;
+        height: 100%;
+        z-index: -1;
+        overflow: hidden;
         margin: 0;
         pointer-events: none;
     }
     body.atvp-ui .atvp-full .full-start__background.loaded:not([src*="img_broken"]) ~ .scroll .full-start-new__left { display: none; }
-    body.atvp-ui .atvp-full .full-start-new__poster { width: 100%; }
+    body.atvp-ui .atvp-full .full-start-new__left .full-start-new__poster {
+        position: absolute;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0 !important;
+    }
+    body.atvp-ui .atvp-full .full-start-new__left .full-start-new__img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 10%;
+        border-radius: 0 !important;
+    }
+    body.atvp-ui .atvp-full .full-start-new__left:after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(180deg,#07080b,rgba(7,8,11,0) 14%),
+            linear-gradient(0deg,#07080b,rgba(7,8,11,0) 45%),
+            linear-gradient(90deg,#07080b,rgba(7,8,11,.72) 20%,rgba(7,8,11,0) 61%),
+            linear-gradient(270deg,#07080b,rgba(7,8,11,0) 10%);
+    }
     body.atvp-ui .atvp-full .full-start-new__right {
         box-sizing: border-box;
         flex: 0 1 62%;
@@ -754,7 +811,12 @@ body.atvp-ui .atvp-hero__overview { overflow-wrap: break-word; }
     body.atvp-ui .atvp-hero__content { font-size: 2.2vh; }
 }
 @media (max-aspect-ratio: 4/3) {
-    body.atvp-ui .atvp-hero__content { width: 93%; }
+    body.atvp-ui .atvp-hero__content { width: 88%; }
+    body.atvp-ui .atvp-hero__stage { left: 0; }
+    body.atvp-ui .atvp-hero__shade {
+        background: linear-gradient(0deg,#07080b,rgba(7,8,11,.3) 48%,rgba(7,8,11,.12)),
+            linear-gradient(90deg,rgba(7,8,11,.88),rgba(7,8,11,.12));
+    }
 }
 
 /* Store tiles in Lampa 3.5.8: preserve native icons, prices and status flags. */
