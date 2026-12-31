@@ -188,9 +188,14 @@
             stopWarmup();
             releaseBridge();
             // Keep the outgoing slide hidden until Lampa destroys it.
-            if (!active || root === state.fullRoot) state.fullRoot.classList.remove('atvp-full');
+            if (active && root !== state.fullRoot) state.fullRoot.classList.add('atvp-leaving');
+            else {
+                state.fullRoot.classList.remove('atvp-full');
+                state.fullRoot.classList.remove('atvp-leaving');
+            }
             state.fullRoot = null;
         }
+        if (active && active.component === 'full' && root) root.classList.remove('atvp-leaving');
         if (active && active.component === 'full' && root && state.fullRoot !== root) {
             root.classList.add('atvp-full');
             state.fullRoot = root;
@@ -302,8 +307,11 @@
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
         detachHome();
-        var cached = document.querySelectorAll('.atvp-full');
-        for (var j = 0; j < cached.length; j++) cached[j].classList.remove('atvp-full');
+        var cached = document.querySelectorAll('.atvp-full, .atvp-leaving');
+        for (var j = 0; j < cached.length; j++) {
+            cached[j].classList.remove('atvp-full');
+            cached[j].classList.remove('atvp-leaving');
+        }
         state.fullRoot = state.mount = null;
         bindHeroInput(false);
         document.removeEventListener('visibilitychange', visibilityChange);

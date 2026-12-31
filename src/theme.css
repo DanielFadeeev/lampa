@@ -142,7 +142,12 @@ body.atvp-ui .activity.atvp-full { overflow: hidden; }
 body.atvp-ui .activity.atvp-no-hero.atvp-waiting { opacity: 1 !important; pointer-events: none; }
 body.atvp-ui .activity.atvp-full.atvp-entering { background: transparent !important; }
 body.atvp-ui .activity.atvp-full.atvp-entering > .activity__body { opacity: 0 !important; }
-body.atvp-ui .activity.atvp-full:not(.activity--active) { pointer-events: none; }
+body.atvp-ui .activity.atvp-full.atvp-leaving,
+body.atvp-ui .activity.atvp-full:not(.activity--active) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
 
 /* The focus ring fades without resizing a card or repainting a moving shadow. */
 body.atvp-ui .card {

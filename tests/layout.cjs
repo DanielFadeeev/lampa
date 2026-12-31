@@ -125,7 +125,7 @@ async function checkSeam(page,y,width) {
    await page.evaluate(()=>{
     window.field.onChange('true');
     window.active.component='full';
-    const root=document.createElement('div');root.className='activity';
+    const root=document.createElement('div');root.className='activity activity--active';
     root.innerHTML='<div class="full-start-new__rate-line"><div class="full-start__rate">7.5</div><div class="full-start__rate">8.6</div></div><div class="full-start-new__buttons">'+['Смотреть','Избранное','Реакции'].map((t,i)=>'<div class="selector full-start__button '+(i?'':'button--play')+'"><span>'+t+'</span></div>').join('')+'</div>';
     document.querySelector('.activitys').appendChild(root);
     window.active.activity.render=()=>root;
@@ -146,6 +146,13 @@ async function checkSeam(page,y,width) {
       if(css.transitionDuration!=='0s'||Number(css.opacity)!==Number(slide.classList.contains('activity--active')))throw Error('Slide overlap');
      }
     }
+    full.classList.add('activity--active');
+    const height=full.offsetHeight;
+    full.classList.add('atvp-leaving');
+    const hidden=getComputedStyle(full);
+    if(hidden.visibility!=='hidden'||hidden.opacity!=='0'||hidden.pointerEvents!=='none'||!height||full.offsetHeight!==height)throw Error('Outgoing slide');
+    full.classList.remove('atvp-leaving');
+    if(getComputedStyle(full).visibility!=='visible')throw Error('Cached detail hidden');
     style.remove();
     home.classList.toggle('activity--active',wasActive);
    });

@@ -421,7 +421,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const ui=env.w.__apple_tv_plus_ui;
         assert.equal(ui.light,mode==='light');
         const slide=env.activity('full','<div class="activity__body"></div><div class="activity__loader"></div>');
-        slide.classList.add('activity--load');
+        slide.classList.add('activity--load','activity--active');
         env.activities.current={component:'full',el:slide,id:1};
         env.listeners.activity[0]({type:'start'});
         assert.ok(slide.classList.contains(hero?'atvp-previewing':'atvp-entering'));
@@ -437,8 +437,33 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         await sleep(timeoutCase?90:30);
         assert.ok(!slide.classList.contains('atvp-entering'));
         assert.ok(!ui.entryObserver&&!ui.entryTimer&&!ui.entryHome&&!ui.preview);
+        const current=env.activities.current;
+        const visible=()=>env.w.getComputedStyle(slide).visibility;
+        for(const name of ['modal','selectbox']){
+            const overlay=env.d.createElement('div');
+            overlay.className=name;env.d.body.appendChild(overlay);
+            env.listeners.activity[0]({type:'start'});
+            assert.equal(visible(),'visible');
+            overlay.remove();
+        }
+        const child=env.activity('torrents','');
+        env.activities.current={component:'torrents',el:child};
+        env.listeners.activity[0]({type:'start'});
+        assert.ok(slide.matches('.atvp-full.atvp-leaving'));
+        assert.equal(visible(),'hidden');
+        slide.classList.remove('activity--active');
+        env.activities.current=current;
+        env.listeners.activity[0]({type:'archive'});
+        assert.ok(!slide.classList.contains('atvp-leaving'));
+        assert.equal(visible(),'hidden');
+        slide.classList.add('activity--active');
+        assert.equal(visible(),'visible');
         env.activities.current=main;env.listeners.activity[0]({type:'archive'});
-        ui.destroy();env.dom.window.close();
+        assert.ok(slide.matches('.atvp-full.atvp-leaving'));
+        assert.equal(visible(),'hidden');
+        ui.destroy();
+        assert.equal(env.d.querySelector('.atvp-leaving,.atvp-full'),null);
+        env.dom.window.close();
     }
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);

@@ -154,8 +154,8 @@
             }
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering|leaving)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering|leaving)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
             })) navigationChange();
         });
