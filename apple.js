@@ -564,7 +564,7 @@
         state.requestedImage = image;
         image.classList.remove('atvp-image-visible');
         var smaller = url.replace('/t/p/w1280/', '/t/p/w780/');
-        state.coverTimer = window.setTimeout(function () { state.coverTimer = 0; showCover(card); }, 1100);
+        state.coverTimer = window.setTimeout(function () { state.coverTimer = 0; showCover(card); }, state.loadedImageURL ? 450 : 250);
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
             if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
@@ -683,7 +683,7 @@
         window.clearTimeout(state.imageTimer);
         var restoring = state.light && desiredArtwork === state.resumeURL;
         state.resumeURL = '';
-        if (restoring || !desiredArtwork || desiredArtwork === state.loadedImageURL || cachedFrame(desiredArtwork)) {
+        if (!state.loadedImageURL || restoring || !desiredArtwork || desiredArtwork === state.loadedImageURL || cachedFrame(desiredArtwork)) {
             updateImage(card);
             return;
         }

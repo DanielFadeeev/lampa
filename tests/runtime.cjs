@@ -88,8 +88,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(q('.atvp-hero__rating-value').textContent, '7.5');
     assert.match(q('.atvp-hero__facts').textContent, /2024.*Фильм.*Жанр1, Жанр2/);
     assert.equal(q('.atvp-hero canvas'),null);
-    await sleep(320);
-    assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280/b1.jpg'], 'w1280 on 1080p');
+    assert.deepEqual(t.requests, ['https://image.tmdb.org/t/p/w1280/b1.jpg'], 'cold Hero requests w1280 before debounce on 1080p');
     t.finishImages(); await sleep(400);
     assert.equal(t.draws.length,0);
     assert.equal(Number(q('.atvp-hero__stage').style.getPropertyValue('--atvp-frame-ratio')),16/9);
@@ -344,10 +343,10 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.requests.length,5);
     assert.ok(!u.frames.some(entry=>entry.url.endsWith('b2.jpg')));
     const kept=u.frames.map(entry=>entry.image);
-    t.fields[1].onChange('light');await sleep(300);
+    t.fields[1].onChange('light');
     assert.equal(u.frames.length,0);assert.ok(kept.every(image=>!image.hasAttribute('src')));
     assert.equal(t.requests.length,5);
-    await sleep(175);t.finishImages();assert.match(t.requests[5],/w780/);
+    await sleep(100);assert.match(t.requests[5],/w780/);t.finishImages();
     t.focus(series[3]);await sleep(470);t.finishImages();
     assert.equal(u.refs.images.filter(image=>image.hasAttribute('src')).length,1);
     const previousHome=t.activities.current, beforeBack=t.requests.length;
