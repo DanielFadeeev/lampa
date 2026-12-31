@@ -3,8 +3,14 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-const bundle = read('apple.js'), css = read('src/theme.css'), runtime = read('src/runtime.js');
+const bundle = read('apple.js'), css = read('src/theme.css'), runtime = bundle.replace(/^    var css = .*$/m, '');
+for (const name of ['hero','focus','settings','backdrop']) {
+    const source = read('src/runtime-' + name + '.js').replace(/\r\n/g,'\n');
+    assert.ok(source.trim() && bundle.split(source).length === 2, name + ' embedded once');
+}
 
+assert.ok(!bundle.includes('TV+'));
+assert.doesNotMatch(css,/\.head__logo-icon::?after/);
 require('acorn').parse(bundle, {ecmaVersion: 5});
 assert.doesNotMatch(bundle, /\.replaceAll\(|Object\.hasOwn\(/);
 assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,''), /(?:outline(?:-offset)?|gap|inset|(?<!-)aspect-ratio)\s*:|:has\(|color-mix\(|scale\(|\bmin\(/);
@@ -30,7 +36,7 @@ const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
 assert.equal(subtrees.length, 2, 'only the single focused card and the bounded bootstrap use subtree');
 assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
-assert.match(runtime, /VERSION = '1\.5\.7'/);
+assert.match(runtime, /VERSION = '1\.5\.8'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
 assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 assert.ok(bundle.includes(read('src/noshots-compat.js').replace(/\r\n/g,'\n')));

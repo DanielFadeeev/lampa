@@ -19,8 +19,10 @@ async function checkSeam(page,y,width) {
    await page.goto('about:blank');
    await page.setContent(`<style>
     body{margin:0}.head{position:fixed;top:0}.activity{position:relative;height:calc(100vh - 2.75em)}
+    .head__body{display:flex;align-items:center}
+    .head__logo-cap{position:absolute;top:-.32em;left:-.12em;width:2.25em;height:.9em}
     .card{height:10em}.full-start__button{display:flex;padding:.35em 1em}
-   </style><div class="head">Lampa</div><div class="wrap__content"><div class="activitys">
+   </style><div class="head"><div class="head__body"><div class="head__logo-icon"><img alt="Lampa" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='logo-icon' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16'/%3E%3C/svg%3E"></div><div class="head__title">Главная - CUB</div></div></div><div class="wrap__content"><div class="activitys">
     <div class="activity"><div class="activity__body"><div><div class="scroll"><div class="scroll__content">
     <div class="scroll__body"><div class="items-line items-line--type-default"><div class="items-line__title">Выбор недели</div>
     <div class="scroll__body"><div class="card focus"></div></div></div></div></div></div></div></div></div>
@@ -33,6 +35,22 @@ async function checkSeam(page,y,width) {
    });
    await page.addScriptTag({path:'apple.js'});
    await page.waitForFunction(()=>document.querySelector('.atvp-hero__title')?.textContent);
+   assert.equal(await page.locator('.head__logo-icon img').evaluate(el=>getComputedStyle(el).opacity),'1');
+   const checkHeader=()=>page.evaluate(()=>{
+    const icon=document.querySelector('.head__logo-icon'),img=icon.querySelector('img');
+    const box=el=>el.getBoundingClientRect(),head=box(document.querySelector('.head'));
+    const title=box(document.querySelector('.head__title')),logo=box(img);
+    if(!img.naturalWidth || getComputedStyle(icon).overflow!=='visible' ||
+       getComputedStyle(icon,'::after').content!=='none' || !logo.width ||
+       Math.abs(logo.top+logo.bottom-head.top-head.bottom)>.2 || logo.right>=title.left) return false;
+    icon.insertAdjacentHTML('beforeend','<svg class="head__logo-cap" viewBox="0 0 50 20"><path d="M0 20L25 0L50 20Z"/></svg>');
+    const cap=icon.lastChild,hat=box(cap);
+    const ok=hat.top<logo.top && hat.top>=head.top && hat.right<title.left &&
+      hat.bottom<=head.bottom && box(img).left===logo.left &&
+      box(document.querySelector('.head__title')).left===title.left;
+    cap.remove();
+    return ok;
+   });
    for(const scale of [.9,1,1.05,1.3]){
     const d=await page.evaluate(font=>{
      document.body.style.fontSize=font+'px';
@@ -45,6 +63,7 @@ async function checkSeam(page,y,width) {
       text:lines.every(b=>b.left>=innerWidth*.03&&b.right<=innerWidth*.97)};
     },Math.max(width/84.17*scale,10.6));
     const info=JSON.stringify({width,height,scale,...d});
+    assert.ok(await checkHeader(),'seasonal logo geometry');
     assert.ok(d.top>=d.head-.1&&d.first>=d.top+height*.025&&d.last<=d.end-height*.03,info);
     assert.ok(d.ordered&&d.text&&d.rating&&Math.abs(d.end-d.list)<.1&&d.card>=d.end,info);
    }
@@ -83,6 +102,7 @@ async function checkSeam(page,y,width) {
     return [!!document.querySelector('.atvp-hero'),rect('.atvp-main-scroll').top-rect('.head').bottom,
      rect('.atvp-main-scroll').bottom-innerHeight,!!document.querySelector('.card.focus')];
    });
+   assert.ok(await checkHeader(),'seasonal logo without Hero');
    assert.ok(!off[0]&&Math.abs(off[1])<.1&&Math.abs(off[2])<.1&&off[3],JSON.stringify(off));
    const checks=await page.evaluate(()=>{
     const card=document.querySelector('.card');

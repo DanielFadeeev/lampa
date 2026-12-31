@@ -1,4 +1,4 @@
-# Горизонт (Horizon) · Lampa 1.5.7
+# Горизонт (Horizon) · Lampa 1.5.8
 
 [<img src="store/icon.svg" width="96" alt="Горизонт">](store/icon.png)
 
@@ -36,6 +36,6 @@ https://danielfadeeev.github.io/lampa/apple.js
 
 ## Разработка
 
-Исходники находятся в src/. Выполните npm ci, npm run build, npm test и node tests/layout.cjs. Для проверки вёрстки нужен установленный Chrome. Включайте в коммит собранный apple.js в корне проекта.
+В `src/runtime.js` находятся состояние и жизненный цикл темы. Сборщик вставляет в него модули `runtime-hero.js`, `runtime-focus.js`, `runtime-settings.js` и `runtime-backdrop.js` по маркерам. Для установки нужен только `apple.js`. Выполните npm ci, npm run build, npm test и node tests/layout.cjs. Для проверки вёрстки нужен установленный Chrome. Включайте в коммит собранный apple.js в корне проекта.
 
 [История изменений](CHANGELOG.md) · [Лицензия MIT](LICENSE) · [Автор](https://github.com/DanielFadeeev)

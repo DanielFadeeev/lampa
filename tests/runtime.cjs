@@ -268,7 +268,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
-    t.w.eval(code.replaceAll('1.5.7','1.5.8'));await sleep(100);
+    t.w.eval(code.replaceAll('1.5.8','1.5.9'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -327,8 +327,20 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(decodeCalls,1);
     assert.ok(bg.classList.contains('atvp-pending'));
     const oldFrame=u.bridge;
+    const setSource=oldFrame.setAttribute.bind(oldFrame);
+    let resets=0;
+    oldFrame.onload=oldFrame.onerror=()=>assert.fail('released image callback');
+    oldFrame.setAttribute=(key,value)=>{
+        if(key==='src'){
+            assert.equal(oldFrame.onload,null);assert.equal(oldFrame.onerror,null);
+            assert.match(value,/^data:image\/gif;base64,/);resets++;
+        }
+        setSource(key,value);
+    };
     bg.classList.add('loaded');await sleep(20);
     assert.equal(decodeCalls,1);
+    assert.equal(resets,1);
+    oldFrame.dispatchEvent(new t.w.Event('error'));
     assert.equal(u.bridge,null);assert.equal(u.bridgeTimer,0);
     assert.ok(!oldFrame.hasAttribute('src'));assert.equal(bg.getAttribute('src'),'/native.jpg');
     assert.ok(!bg.classList.contains('atvp-pending'));
