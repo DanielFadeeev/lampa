@@ -54,7 +54,14 @@ for(const transition of ['entering','previewing']){
 assert.doesNotMatch(embedded,/\.full-start-new__body\s*\{[^}]*align-items: center/);
 
 
-assert.doesNotMatch(bundle,/AppleTVPlusUI|will-change:|backdrop-filter:|box-shadow:/);
+assert.doesNotMatch(bundle,/AppleTVPlusUI|coverTimer/);
+for(const text of [bundle,embedded]){
+    assert.doesNotMatch(text,/scale\s*\(/i);
+    for(const [prop,allowed] of [['backdrop-filter','none'],['box-shadow','none'],['will-change','auto']]){
+        const values=Array.from(text.matchAll(new RegExp(prop+'\\s*:\\s*([^;}]+)','gi')),m=>m[1].replace(/\s*!important\s*$/i,'').trim());
+        assert.ok(values.length && values.every(v=>v===allowed),prop+' reset only: '+values);
+    }
+}
 for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav'])assert.ok(runtime.includes(key));
 assert.equal(bundle.split('\n')[0], '/* Horizon 1.6.0 | MIT | https://github.com/DanielFadeeev/lampa */');
 assert.doesNotMatch(bundle, /setInterval|localStorage|sessionStorage|Storage\s*\.\s*set\b/);
@@ -68,5 +75,5 @@ assert.match(runtime,/cover.complete && cover.naturalWidth/);
 assert.ok(!bundle.includes('#{atvp_'));
 assert.match(css,/\.atvp-oled \.activitys > \.activity\.activity--active:not\(\.atvp-entering\)/);
 assert.equal(JSON.parse(read('package.json')).version,'1.6.0');
-assert.doesNotMatch(bundle,/scale\s*\(/);
+
 console.log('PASS contracts');

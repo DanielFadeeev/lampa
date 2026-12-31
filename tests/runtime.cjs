@@ -126,7 +126,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     const broken=t.card(movie(65));
     home.rowBodies[0].appendChild(broken);
     Object.defineProperties(broken.querySelector('img'),{naturalWidth:{value:300},complete:{value:true}});
-    await sleep(70); t.focus(broken); await sleep(350);
+    await sleep(70); t.focus(broken); await sleep(640);
+    assert.ok(q('.atvp-hero__cover').hidden,'no timed cover while waiting for a backdrop');
     const failed=t.w.__apple_tv_plus_ui.requestedImage;
     failed.onerror();
     assert.match(failed.src,/w780/);
@@ -343,9 +344,34 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         t.fields[1].onChange('auto');assert.equal(u.light,light);
         u.destroy();t.dom.window.close();
     }
+    {
+        const env=setup(1920);
+        const group=[1,2,3,4,5].map(n=>env.card(movie(n)));
+        env.mainActivity([{title:'Neighbors',cards:group}]);
+        env.load();await sleep(75);env.finishImages();
+        const ui=env.w.__apple_tv_plus_ui;
+        await sleep(205);
+        assert.equal(ui.nextImages.length,1);
+        const second=ui.nextImages[0];
+        env.finishImages();
+        assert.ok(ui.frames.some(entry=>entry.image===second));
+        const count=env.requests.length;
+        env.focus(group[1]);await sleep(65);
+        assert.equal(ui.refs.images[ui.imageSlot],second);
+        assert.equal(env.requests.length,count);
+        env.focus(group[3]);await sleep(135);
+        assert.ok(second.classList.contains('atvp-image-visible'));
+        env.finishImages();await sleep(210);
+        assert.equal(ui.nextImages.length,2);
+        env.finishImages();
+        assert.equal(ui.frames.length,4);
+        for(const n of [3,5])assert.ok(ui.frames.some(entry=>entry.url.endsWith('b'+n+'.jpg')));
+        ui.destroy();env.dom.window.close();
+    }
     t=setup(3840);
     const series=[1,2,3,4,5].map(i=>t.card(movie(i)));
-    t.mainActivity([{title:'Cache',cards:series}]);t.load();await sleep(65);
+    // Separate rows isolate demand LRU from adjacent prefetch.
+    t.mainActivity(series.map(card=>({title:'Cache',cards:[card]})));t.load();await sleep(65);
     const u=t.w.__apple_tv_plus_ui;
     for(const n of [0,1,2,3,0,4,2]){
         t.focus(series[n]);await sleep(310);t.finishImages();
@@ -509,7 +535,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(g.fields.length,7);
         assert.equal(new Set(g.fields.map(f=>f.param.name)).size,7);
         assert.ok(!g.d.querySelector('.atvp-nav,.atvp-oled,.atvp-clock-off,.atvp-compact,.atvp-large'));
-        assert.equal(!!ui.nextImage,mode==='standard');
+        assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
         g.d.body.insertAdjacentHTML('beforeend','<div data-component="atvp_horizon"><span class="settings-folder__name"></span></div><div class="settings-param" data-name="atvp_palette"><span class="settings-param__name"></span><span class="settings-param__value"></span></div>');
         for(language of ['ru','en','uk']){
@@ -536,7 +562,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
                 if(hero)assert.equal(ui.currentCard,c);
             }
         }
-        assert.ok(!ui.nextImage);
+        assert.ok(!ui.nextImages.length);
         g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
         assert.ok(g.d.querySelector('.atvp-nav .selector'));
         assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));

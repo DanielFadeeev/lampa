@@ -22,6 +22,8 @@ body.atvp-ui .head {
     height: 2.75em !important;
     background: linear-gradient(180deg,rgba(7,8,11,0.96),rgba(7,8,11,0.77)) !important;
     border-bottom: 0;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 body.atvp-ui .head__body {
     box-sizing: border-box;
@@ -78,7 +80,9 @@ body.atvp-ui .context-menu {
     color: #f5f5f7; color: var(--atvp-primary, #f5f5f7);
     background: rgba(20,23,30,0.98) !important;
     border: 1px solid rgba(255,255,255,.11); border: 1px solid var(--atvp-line, rgba(255,255,255,.11));
-
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 body.atvp-ui .settings__content,
 body.atvp-ui .selectbox__content,
@@ -109,7 +113,7 @@ body.atvp-ui .simple-button {
     -webkit-animation: none !important;
     transform: none !important;
     -webkit-transform: none !important;
-
+    will-change: auto !important;
 }
 /* Native advanced-animation also translates the entire activity body on entry.
    A fixed hero outside that body must not separate from its moving catalogue. */
@@ -157,7 +161,7 @@ body.atvp-ui .card .card__img {
 body.atvp-ui .card__img,
 body.atvp-ui .card__view,
 body.atvp-ui .card__filter { border-radius: .6em !important; }
-body.atvp-ui .card__view { background: #17191f; transition: none !important; }
+body.atvp-ui .card__view { background: #17191f; box-shadow: none !important; transition: none !important; }
 body.atvp-ui .card.focus,
 body.atvp-ui .card.hover { z-index: 2; }
 body.atvp-ui .card .card__view:after {
@@ -169,7 +173,7 @@ body.atvp-ui .card .card__view:after {
     bottom: -3px !important;
     border: 2px solid #fff !important;
     border-radius: calc(.6em + 3px) !important;
-
+    box-shadow: none !important;
     pointer-events: none;
     z-index: 3 !important;
     opacity: 0;
@@ -278,7 +282,7 @@ body.atvp-ui .torrent-item__ffprobe > div {
     padding: .28em .45em;
     margin: .38em .38em 0 0;
     background: rgba(255,255,255,.12);
-
+    box-shadow: none;
 }
 body.atvp-ui .torrent-item__details { flex-wrap: wrap; color: #c6cbd5; clear: both; }
 body.atvp-ui .torrent-item__details > div { margin-top: .32em; }
@@ -308,7 +312,7 @@ body.atvp-ui .full-start__button,
 body.atvp-ui .simple-button {
     border-radius: .65em !important;
     transition: opacity .12s ease !important;
-
+    box-shadow: none !important;
 }
 body.atvp-ui .full-start__button.focus,
 body.atvp-ui .simple-button.focus {
@@ -336,7 +340,7 @@ body.atvp-ui .atvp-hero__clearlogo {
     object-fit: contain;
     object-position: left center;
 }
-body.atvp-ui .atvp-full .full-start-new__poster { border: 1px solid rgba(255,255,255,0.11); }
+body.atvp-ui .atvp-full .full-start-new__poster { border: 1px solid rgba(255,255,255,0.11); box-shadow: none !important; }
 body.atvp-ui .atvp-full .full-start-new__head {
     color: #c0c4ce;
     font-size: .88em;
@@ -826,7 +830,7 @@ body.atvp-ui.atvp-light .activity.atvp-home,
 body.atvp-ui.atvp-light .activity.atvp-full,
 body.atvp-ui.atvp-light .activity.atvp-full > .activity__body,
 body.atvp-ui.atvp-light .atvp-full .full-start__background,
-body.atvp-ui.atvp-light .card__view:after { transition: none !important; }
+body.atvp-ui.atvp-light .card__view:after { transition: none !important; will-change: auto !important; }
 
 /* Native animation preference and OS reduced-motion preference are respected. */
 @media (prefers-reduced-motion: reduce) {
@@ -843,7 +847,7 @@ body.atvp-ui.atvp-light .card__view:after { transition: none !important; }
     body.atvp-ui .card.hover,
     body.atvp-ui .head__action.focus,
     body.atvp-ui .full-start__button.focus,
-    body.atvp-ui .simple-button.focus { transform: none !important; }
+    body.atvp-ui .simple-button.focus { transform: none !important; will-change: auto !important; }
 }
 body.atvp-ui.no--animation .card,
 body.atvp-ui.no--animation .card__view:after,
@@ -858,7 +862,7 @@ body.atvp-ui.no--animation .card.focus,
 body.atvp-ui.no--animation .card.hover,
 body.atvp-ui.no--animation .head__action.focus,
 body.atvp-ui.no--animation .full-start__button.focus,
-body.atvp-ui.no--animation .simple-button.focus { transform: none !important; }
+body.atvp-ui.no--animation .simple-button.focus { transform: none !important; will-change: auto !important; }
 
 /* Keep the score and genre list on one baseline, even with long translations. */
 body.atvp-ui .atvp-hero__rating { flex: none; }

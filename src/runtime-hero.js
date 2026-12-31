@@ -1,30 +1,44 @@
     function stopNext() {
         window.clearTimeout(state.nextTimer);
         state.nextTimer = 0;
-        if (state.nextImage) resetBitmap(state.nextImage);
-        state.nextImage = null;
+        state.nextImages.forEach(resetBitmap);
+        state.nextImages.length = 0;
     }
     function prepareNext(card) {
         stopNext();
-        if (state.light || !state.heroEnabled || !card.nextElementSibling) return;
+        if (state.light || !state.heroEnabled || (!card.nextElementSibling && !card.previousElementSibling)) return;
         state.nextTimer = window.setTimeout(function () {
             state.nextTimer = 0;
-            var next = card.nextElementSibling;
-            if (!next || !next.classList.contains('card') || state.light || !state.heroEnabled ||
-                !state.homeActive || state.currentCard !== card || document.hidden || !state.root.contains(next)) return;
-            var url = artwork(cardData(next));
-            if (!url || cachedFrame(url) || url === state.loadedImageURL) return;
-            var img = state.nextImage = new window.Image();
-            img.decoding = 'async';
-            img.fetchPriority = 'low';
-            img.onload = img.onerror = stopNext;
-            img.src = url;
-        }, 650);
+            if (state.light || !state.heroEnabled || !state.homeActive || state.currentCard !== card ||
+                document.hidden || !state.root.contains(card)) return;
+            var queued = [];
+            [card.nextElementSibling, card.previousElementSibling].forEach(function (neighbor) {
+                if (!neighbor || !neighbor.classList.contains('card')) return;
+                var url = artwork(cardData(neighbor));
+                if (!url || cachedFrame(url) || url === state.loadedImageURL || queued.indexOf(url) >= 0) return;
+                queued.push(url);
+                var img = make('img', 'atvp-hero__art');
+                state.nextImages.push(img);
+                img.decoding = 'async';
+                img.fetchPriority = 'low';
+                function finish(ok) {
+                    var index = state.nextImages.indexOf(img);
+                    if (index < 0) return;
+                    state.nextImages.splice(index, 1);
+                    img.onload = img.onerror = null;
+                    if (ok && img.naturalHeight && img.naturalWidth > img.naturalHeight &&
+                        !state.light && state.homeActive && state.currentCard === card && !cachedFrame(url)) {
+                        rememberFrame(url, img, true);
+                    } else resetBitmap(img);
+                }
+                img.onload = function () { finish(true); };
+                img.onerror = function () { finish(false); };
+                img.src = url;
+            });
+        }, 150);
     }
     function cancelImage() {
         stopNext();
-        window.clearTimeout(state.coverTimer);
-        state.coverTimer = 0;
         state.imageRequestID++;
         if (state.requestedImage) {
             state.requestedImage.onload = state.requestedImage.onerror = null;
@@ -65,12 +79,13 @@
         return null;
     }
     // The two on-screen buffers count towards the four-frame memory limit.
-    function rememberFrame(url, image) {
+    function rememberFrame(url, image, prefetched) {
         if (state.light) return;
         for (var i = state.frames.length - 1; i >= 0; i--) {
             if (state.frames[i].image === image) state.frames.splice(i, 1);
         }
-        state.frames.unshift({ url: url, image: image });
+        // A speculative load must not displace the currently displayed frame.
+        state.frames.splice(prefetched ? 1 : 0, 0, { url: url, image: image });
         if (state.frames.length > 4) releaseFrame(state.frames.pop().image);
     }
     function buffer(slot, cached) {
@@ -86,12 +101,9 @@
         return image;
     }
     function showSlot(slot) {
-        window.clearTimeout(state.coverTimer);
-        state.coverTimer = 0;
         hideCover(state.refs.cover);
         var image = state.refs.images[slot];
-        // Keep the whole source inside the banner. CSS recomputes the fit
-        // on window changes without a forced layout or a resize observer.
+        // CSS recomputes the fit on resize.
         if (image.naturalHeight && image.naturalWidth) {
             var ratio = image.naturalWidth / image.naturalHeight;
             if (state.refs.ratio !== ratio) {
@@ -103,7 +115,10 @@
         previous.classList.remove('atvp-image-visible');
         if (state.light && previous !== state.requestedImage && previous.hasAttribute('src')) releaseFrame(previous);
         image.style.visibility = 'visible';
-        image.classList.add('atvp-image-visible');
+        if (!image.classList.contains('atvp-image-visible')) {
+            void image.offsetWidth;
+            image.classList.add('atvp-image-visible');
+        }
     }
     function hideSlots() {
         state.refs.images.forEach(function (image) {
@@ -306,7 +321,7 @@
         }
         // A failed request can be retried on a later focus/load/activity event,
         // but never starts an autonomous retry or polling loop.
-        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) { state.imageSettled = true; showCover(card); return; }
+        if (url === state.failedImageURL && Date.now() < state.imageRetryAfter) { hideSlots(); state.imageURL = ''; state.imageSettled = true; showCover(card); return; }
         cancelImage();
         state.imageURL = url;
         var nextSlot = 1 - state.imageSlot;
@@ -325,7 +340,6 @@
         state.requestedImage = image;
         image.classList.remove('atvp-image-visible');
         var smaller = url.replace('/t/p/w1280/', '/t/p/w780/');
-        state.coverTimer = window.setTimeout(function () { state.coverTimer = 0; showCover(card); }, state.loadedImageURL ? 450 : 250);
         image.onload = function () {
             if (state.destroyed || !state.homeActive || document.hidden || !state.refs || state.imageRequestID !== requestID || state.imageURL !== url || card !== state.currentCard) return;
             if (!image.naturalHeight || image.naturalWidth <= image.naturalHeight) {
@@ -353,8 +367,6 @@
                 image.src = retry;
                 return;
             }
-            window.clearTimeout(state.coverTimer);
-            state.coverTimer = 0;
             hideSlots();
             showCover(card);
             image.classList.remove('atvp-image-visible');
@@ -413,8 +425,6 @@
         var desiredArtwork = artwork(data);
         if (!desiredArtwork) {
             hideSlots();
-        } else if (desiredArtwork !== state.loadedImageURL && state.light) {
-            state.refs.images[state.imageSlot].classList.remove('atvp-image-visible');
         } else if (desiredArtwork === state.loadedImageURL) showSlot(state.imageSlot);
         var series = isSeries(data, card);
         var date = String(data.release_date || data.first_air_date || data.year || '');
@@ -450,5 +460,5 @@
             return;
         }
         // Metadata reacts promptly; image requests wait for deliberate dwell.
-        state.imageTimer = window.setTimeout(function () { updateImage(card); }, state.light ? 400 : 240);
+        state.imageTimer = window.setTimeout(function () { updateImage(card); }, state.light ? 180 : 90);
     }
