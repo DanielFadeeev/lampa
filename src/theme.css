@@ -154,7 +154,7 @@ body.atvp-ui .card {
     transition: none !important;
 }
 body.atvp-ui .card .card__img {
-    transition: none !important;
+    transition: opacity .2s ease !important;
     animation: none !important;
     transform: none !important;
     -webkit-transform: none !important;
@@ -577,13 +577,19 @@ body.atvp-ui .atvp-hero__cover {
     right: 0;
     object-fit: cover;
     object-position: center 10%;
+    opacity: 0;
+    transition: opacity .32s ease;
 }
 body.atvp-ui .atvp-hero__cover:not([hidden]) ~ .atvp-hero__shade {
     background: linear-gradient(180deg,rgba(7,8,11,.96),rgba(7,8,11,0) 20%),
         linear-gradient(0deg,#07080b 10%,rgba(7,8,11,0) 40%),
         linear-gradient(90deg,#090c12 0%,#101620 46%,rgba(16,22,32,.66) 54%,rgba(16,22,32,0) 72%);
 }
-body.atvp-ui .atvp-hero__cover[hidden] { display: none !important; }
+body.atvp-ui .atvp-hero__cover.atvp-image-visible { opacity: 1; }
+/* Keep the zero-opacity layer styled before a cached poster loads. */
+body.atvp-ui .atvp-hero__cover[hidden] { display: block !important; visibility: hidden; }
+body.atvp-ui.atvp-light .atvp-hero__art,
+body.atvp-ui.atvp-light .atvp-hero__cover { transition: opacity .24s ease; }
 body.atvp-ui .atvp-home:not(.atvp-no-hero) .atvp-main-scroll {
     background: linear-gradient(180deg,#07080b 0%,#07080b 24%,rgba(7,8,11,0) 96%);
 }
@@ -824,7 +830,6 @@ body.atvp-ui .atvp-home .items-line .card:not(.card--wide):not(.card--collection
 body.atvp-ui.atvp-light .activity.atvp-home,
 body.atvp-ui.atvp-light .activity.atvp-full,
 body.atvp-ui.atvp-light .activity.atvp-full > .activity__body,
-body.atvp-ui.atvp-light .atvp-hero__art,
 body.atvp-ui.atvp-light .atvp-full .full-start__background,
 body.atvp-ui.atvp-light .card__view:after { transition: none !important; }
 
@@ -835,6 +840,8 @@ body.atvp-ui.atvp-light .card__view:after { transition: none !important; }
     body.atvp-ui .head__action,
     body.atvp-ui .full-start__button,
     body.atvp-ui .simple-button,
+    body.atvp-ui .card .card__img,
+    body.atvp-ui .atvp-hero__cover,
     body.atvp-ui .atvp-hero__art,
     body.atvp-ui .full-start__background { transition: none !important; }
     body.atvp-ui .card.focus,
@@ -848,6 +855,8 @@ body.atvp-ui.no--animation .card__view:after,
 body.atvp-ui.no--animation .head__action,
 body.atvp-ui.no--animation .full-start__button,
 body.atvp-ui.no--animation .simple-button,
+body.atvp-ui.no--animation .card .card__img,
+body.atvp-ui.no--animation .atvp-hero__cover,
 body.atvp-ui.no--animation .atvp-hero__art,
 body.atvp-ui.no--animation .full-start__background { transition: none !important; }
 body.atvp-ui.no--animation .card.focus,

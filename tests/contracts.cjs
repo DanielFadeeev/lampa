@@ -9,6 +9,9 @@ for (const name of ['hero','focus','settings','backdrop']) {
     assert.ok(source.trim() && bundle.split(source).length === 2, name + ' embedded once');
 }
 
+const poster = css.split('.card .card__img {')[1].split('}')[0];
+assert.match(poster,/transition: opacity .2s ease !important/);
+assert.doesNotMatch(poster,/opacity:|will-change|filter:|shadow:/);
 assert.ok(!bundle.includes('TV+'));
 assert.doesNotMatch(css,/\.head__logo-icon::?after/);
 require('acorn').parse(bundle, {ecmaVersion: 5});

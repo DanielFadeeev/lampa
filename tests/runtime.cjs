@@ -132,9 +132,16 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     failed.onerror();
     assert.match(failed.src,/w780/);
     failed.onerror();
-    assert.equal(q('.atvp-hero__cover').hidden,false);
+    const cover=q('.atvp-hero__cover');
+    assert.equal(cover.hidden,false);
+    assert.ok(!cover.classList.contains('atvp-image-visible'));
+    const lateCover=cover.onload;
+    lateCover();
+    assert.ok(cover.classList.contains('atvp-image-visible'));
     t.focus(portrait); await sleep(65);
-    assert.equal(q('.atvp-hero__cover').hidden,true);
+    lateCover();
+    assert.equal(cover.hidden,true);
+    assert.ok(!cover.hasAttribute('src')&&!cover.onload&&!cover.onerror&&!cover.classList.contains('atvp-image-visible'));
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
     full.classList.add('activity--load');
@@ -411,7 +418,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.ok(stale.querySelector('.atvp-pending'));
     await sleep(100);assert.equal(stale.querySelector('.atvp-pending'),null);
     g.w.__apple_tv_plus_ui.destroy();g.dom.window.close();
-    for(const hero of [true,false])for(const mode of ['standard','light']){
+    for(const hero of [true,false])for(const mode of ['standard','light','auto']){
         const env=setup(1280);
         env.storage.atvp_perf_mode=mode;
         env.storage.atvp_hero_enabled=hero;

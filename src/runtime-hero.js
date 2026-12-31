@@ -29,8 +29,7 @@
         state.frames.length = 0;
         if (state.refs) {
             state.refs.images.forEach(releaseFrame);
-            state.refs.cover.hidden = true;
-            resetBitmap(state.refs.cover);
+            hideCover(state.refs.cover);
         }
         state.imageURL = state.loadedImageURL = '';
         state.imageSettled = false;
@@ -65,7 +64,7 @@
     function showSlot(slot) {
         window.clearTimeout(state.coverTimer);
         state.coverTimer = 0;
-        state.refs.cover.hidden = true;
+        hideCover(state.refs.cover);
         var image = state.refs.images[slot];
         // Keep the whole source inside the banner. CSS recomputes the fit
         // on window changes without a forced layout or a resize observer.
@@ -174,7 +173,6 @@
         var cover = make('img', 'atvp-hero__cover');
         cover.alt = '';
         cover.decoding = 'async';
-        cover.onerror = function () { cover.hidden = true; };
         cover.hidden = true;
         hero.appendChild(cover);
         hero.appendChild(make('div', 'atvp-hero__shade'));
@@ -232,6 +230,10 @@
         return url ? String(url).replace(/\/t\/p\/(?:original|w\d+)\/+/, '/t/p/' + size + '/') : '';
     }
     // Reuse only the selected card's decoded artwork, never stretch a poster.
+    function hideCover(cover) {
+        cover.hidden = true;
+        releaseFrame(cover);
+    }
     function showCover(card) {
         if (!state.refs || !state.homeActive || document.hidden || card !== state.currentCard) return;
         var poster = card.querySelector('.card__img');
@@ -239,8 +241,16 @@
         if (!poster || !poster.naturalWidth || !poster.complete) return;
         var src = poster.currentSrc || poster.src;
         if (!src || src.indexOf('img_broken') >= 0 || (src === cover.getAttribute('src') && !cover.hidden)) return;
-        cover.src = src;
+        hideCover(cover);
+        cover.onload = function () {
+            if (state.refs && state.refs.cover === cover && state.currentCard === card && cover.getAttribute('src') === src) {
+                cover.onload = cover.onerror = null;
+                cover.classList.add('atvp-image-visible');
+            }
+        };
+        cover.onerror = function () { hideCover(cover); };
         cover.hidden = false;
+        cover.src = src;
     }
     function posterReady(event) {
         if (state.imageSettled && !state.imageURL && state.currentCard && event.target === state.currentCard.querySelector('.card__img')) showCover(state.currentCard);
@@ -368,8 +378,7 @@
         var title = clean(data.title || data.name || (titleNode && titleNode.textContent) || '');
         if (state.currentCard !== card || state.coverID !== data.id) {
             state.coverID = data.id;
-            state.refs.cover.hidden = true;
-            state.refs.cover.removeAttribute('src');
+            hideCover(state.refs.cover);
             state.imageSettled = false;
         }
         state.currentCard = card;

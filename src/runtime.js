@@ -314,6 +314,7 @@
         }
         state.fullRoot = state.mount = null;
         bindHeroInput(false);
+        document.removeEventListener('load', loadedPoster, true);
         document.removeEventListener('visibilitychange', visibilityChange);
         document.removeEventListener('DOMContentLoaded', start);
         if (state.jquery && state.jqueryBound) state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
@@ -333,6 +334,20 @@
     state.destroy = destroy;
     state.refresh = scheduleRefresh;
 
+    // Some Lampa templates set card--loaded at creation, before the
+    // download. Only those need a load-time fade; other templates own it.
+    function loadedPoster(event) {
+        var img = event.target;
+        if (!img || img.tagName !== 'IMG' || !img.animate || !img.classList.contains('card__img') ||
+            !img.naturalWidth || /img_(load|broken)\.svg/.test(img.src) || document.hidden) return;
+        var card = img.parentNode && img.parentNode.parentNode;
+        if (!card || !card.card_data || !card.classList.contains('card--loaded') ||
+            document.body.classList.contains('no--animation') ||
+            (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+        // No fill, timers or retained references after the compositor finishes.
+        try { img.animate([{ opacity: 0.08 }, { opacity: 1 }], { duration: 200, easing: 'ease' }); }
+        catch (ignore) {}
+    }
     function start() {
         if (state.destroyed || state.started || !document.body) return;
         state.started = true;
@@ -344,6 +359,7 @@
         }
         style.textContent = css;
         document.body.classList.add('atvp-ui');
+        document.addEventListener('load', loadedPoster, true);
         document.addEventListener('visibilitychange', visibilityChange);
         scheduleRefresh();
         console.info('AppleTVPlusUI ready', VERSION);

@@ -96,6 +96,64 @@ async function checkSeam(page,y,width) {
      await checkSeam(page,seam,width);
     }
    }
+   if(width===1280 || width===1920){
+    await page.evaluate(()=>{
+     const card=document.querySelector('.card');
+     // Model hosts where card--loaded changes opacity after the download.
+     const native=document.createElement('style');
+     native.textContent='.card:not(.card--loaded) .card__img{opacity:.08}';
+     document.head.appendChild(native);
+     card.innerHTML='<div class="card__view"><img class="card__img"></div>';
+    });
+    for(const hero of [true,false])for(const mode of ['auto','standard','light']){
+     await page.evaluate(({hero,mode})=>{
+      window.field.onChange(hero);
+      window.perf.onChange(mode);
+
+     },{hero,mode});
+     const fade=await page.evaluate(async()=>{
+      const card=document.querySelector('.card'),img=card.querySelector('img');
+      const start=Number(getComputedStyle(img).opacity);
+      card.classList.add('card--loaded');
+      getComputedStyle(img).opacity;
+      const anim=img.getAnimations().find(a=>a.transitionProperty==='opacity');
+      if(!anim)return false;
+      anim.pause();anim.currentTime=100;
+      const mid=Number(getComputedStyle(img).opacity);
+      anim.finish();
+      img.src=document.querySelector('.head__logo-icon img').src;
+      await img.decode();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const early=img.getAnimations().find(a=>!a.transitionProperty);
+      if(!early)return false;
+      early.finish();
+      return start<mid&&mid<1&&getComputedStyle(img).transform==='none';
+     });
+     assert.ok(fade,'poster opacity midpoint '+hero+' '+mode);
+     for(const pref of ['normal','native','reduce']){
+      await page.emulateMedia({reducedMotion:pref==='reduce'?'reduce':'no-preference'});
+      const styles=await page.evaluate(pref=>{
+       document.body.classList.toggle('no--animation',pref==='native');
+       return Array.from(document.querySelectorAll('.card__img,.atvp-hero__art,.atvp-hero__cover'),el=>{
+        const c=getComputedStyle(el);
+        return [c.transitionProperty,c.transitionDuration,c.transform];
+       });
+      },pref);
+      assert.equal(styles.length,hero?4:1);
+      for(const [prop,duration,transform] of styles){
+       assert.equal(transform,'none');
+       if(pref==='normal'){assert.equal(prop,'opacity');assert.ok(parseFloat(duration)>0)}
+       else assert.equal(duration,'0s');
+      }
+     }
+     await page.evaluate(()=>{
+      document.querySelector('.card').classList.remove('card--loaded');
+      getComputedStyle(document.querySelector('.card__img')).opacity;
+     });
+     await page.emulateMedia({reducedMotion:'no-preference'});
+    }
+    await page.evaluate(()=>{window.perf.onChange('auto');window.field.onChange(true)});
+   }
    const off=await page.evaluate(()=>{
     window.field.onChange('false');
     const rect=s=>document.querySelector(s).getBoundingClientRect();
