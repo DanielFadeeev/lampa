@@ -1,47 +1,71 @@
-[Русский](README.md) · English
+<div align="center">
 
-![Horizon](assets/cover.svg)
+<a href="README.md">Русский</a> · <b>English</b>
 
-# Horizon 1.6.0 for Lampa
+<img src="assets/cover.svg" width="100%" alt="Horizon">
 
-Browse a row to preview the selected title, artwork and ratings. Turn Hero off to leave more room for posters.
+A fast, minimal Lampa theme for Smart TVs.<br>Designed to stay responsive even on low-memory devices.
 
-## Install and update
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.0"><img alt="v1.6.0" src="https://img.shields.io/badge/v1.6.0-354762?style=flat-square"></a>
+<img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
+<img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
+<a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
 
-In **Settings → Extensions → Add plugin**, paste the address below and restart Lampa. Keep the same URL for updates. Remove duplicate entries.
+</div>
 
+## Installation
+
+```text
 https://danielfadeeev.github.io/lampa/apple.js
+```
+
+1. Copy the URL using the button in the top right of the block.
+2. In Lampa, open **Settings → Extensions → Add plugin** and paste the URL.
+3. Save and restart Lampa.
+
+## Features
+
+- Strict ES5 with zero runtime dependencies. No `backdrop-filter`, card shadows or focus `scale()`.
+- Light mode activates automatically on LG webOS, Samsung Tizen and TVs with ≤2 GB of RAM. `resetBitmap` releases unused buffers.
+- Posters and Hero artwork fade in smoothly. **Back** immediately reveals the catalog.
+- Seven live settings with Russian, English and Ukrainian menus.
+
+## Gallery
+
+<div align="center">
+  <img src="assets/screenshots/home-hero.png" width="100%" alt="Horizon Hero">
+  <br><sub>Home with Hero · Google TV Streamer</sub>
+</div>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/home-oled.png" alt="OLED without Hero"><br><sub>OLED without Hero</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/full-card.png" alt="Movie details"><br><sub>Movie details</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/settings.png" alt="Theme settings"><br><sub>Theme settings</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/top-nav.png" alt="Top navigation"><br><sub>Top navigation</sub></td>
+  </tr>
+</table>
 
 ## Settings → Horizon
-
-Older builds may show the controls under **Interface**. Lampa saves changes immediately.
 
 | Control | Options |
 | --- | --- |
 | Enable theme | On by default. Turn it off to restore Lampa while keeping this menu. |
 | Top banner (Hero) | On by default. Shows a landscape image or a poster when the image is slow or missing. |
-| Performance mode | Auto (default), Standard or Light |
+| Performance mode | Auto (default) · Standard · Light |
 | Palette | Graphite (default) or OLED black |
 | Poster size | Compact, Standard (default) or Large |
 | Header clock | On by default |
 | Top navigation | Off by default. Home, Movies and TV shows on wide screens with native menu entries. |
 
-**Auto** selects Light on webOS, Tizen, older Chromium and devices reporting 2 GB RAM or less. **Light** requests w780 artwork, releases unused buffers and skips next-card prefetch. **Standard** requests w1280 with w780 fallback, caches four frames and can preload one adjacent image after focus settles. The theme uses Lampa's image sources. No runtime dependencies or analytics.
+### Performance
 
-## Google TV Streamer
+- **Auto** picks a profile based on platform, browser version and reported hardware.
+- **Standard** requests w1280 with w780 fallback, caches four frames and can preload the next one.
+- **Light** uses w780 without a frame cache or adjacent image prefetch.
 
-![Home with Hero](assets/screenshots/home-hero.png)
+---
 
-![OLED without Hero](assets/screenshots/home-oled.png)
-
-![Movie details](assets/screenshots/full-card.png)
-
-![Settings](assets/screenshots/settings.png)
-
-![Top navigation](assets/screenshots/top-nav.png)
-
-## Development
-
-`npm ci` → `npm run build` → `npm test` → `node tests/layout.cjs` (Chrome)
-
-[Changelog](CHANGELOG.md) · [MIT](LICENSE) · [DanielFadeeev](https://github.com/DanielFadeeev)
+[Changelog](CHANGELOG.md) · [MIT](LICENSE) · [Lampa Club](store/listing.md)

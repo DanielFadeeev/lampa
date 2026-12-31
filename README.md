@@ -1,47 +1,71 @@
-Русский · [English](README.en.md)
+<div align="center">
 
-![Горизонт](assets/cover.svg)
+<b>Русский</b> · <a href="README.en.md">English</a>
 
-# Горизонт 1.6.0 для Lampa
+<img src="assets/cover.svg" width="100%" alt="Horizon">
 
-Перемещайтесь по ленте, чтобы увидеть кадр, описание и рейтинг выбранного фильма. Если хочется видеть больше рядов, отключите верхний баннер.
+Быстрая минималистичная тема для Lampa на Smart TV.<br>Работает и на телевизорах с небольшим объёмом памяти.
 
-## Установка и обновление
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.0"><img alt="v1.6.0" src="https://img.shields.io/badge/v1.6.0-354762?style=flat-square"></a>
+<img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
+<img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
+<a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
 
-Откройте **Настройки → Расширения → Добавить плагин**, вставьте адрес и перезапустите Lampa. Для обновлений оставьте одну запись с этой ссылкой.
+</div>
 
+## Установка
+
+```text
 https://danielfadeeev.github.io/lampa/apple.js
+```
+
+1. Скопируйте ссылку кнопкой справа вверху блока.
+2. В Lampa откройте **Настройки → Расширения → Добавить плагин** и вставьте ссылку.
+3. Сохраните и перезапустите Lampa.
+
+## Особенности
+
+- Строгий ES5 без внешних зависимостей. Нет `backdrop-filter`, теней на карточках и `scale()` при фокусе.
+- Лёгкий режим включается автоматически на LG webOS, Samsung Tizen и ТВ с ≤2 ГБ ОЗУ. `resetBitmap` освобождает ненужные буферы.
+- Постеры и Hero проявляются плавно. По **Back** карточка сразу уступает место каталогу.
+- Семь настроек без перезапуска. Меню на русском, английском и украинском.
+
+## Галерея
+
+<div align="center">
+  <img src="assets/screenshots/home-hero.png" width="100%" alt="Horizon Hero">
+  <br><sub>Главная с верхним баннером · Google TV Streamer</sub>
+</div>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/home-oled.png" alt="OLED без баннера"><br><sub>OLED без баннера</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/full-card.png" alt="Карточка фильма"><br><sub>Карточка фильма</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="assets/screenshots/settings.png" alt="Настройки темы"><br><sub>Настройки темы</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/top-nav.png" alt="Верхняя навигация"><br><sub>Верхняя навигация</sub></td>
+  </tr>
+</table>
 
 ## Настройки → Горизонт
-
-В старых сборках пункты могут находиться в разделе **Интерфейс**. Lampa сохраняет изменения сразу.
 
 | Параметр | Варианты |
 | --- | --- |
 | Включить тему | Включена по умолчанию. При отключении возвращается штатный интерфейс, раздел настроек остаётся. |
 | Верхний баннер (Hero) | Включён по умолчанию. Если кадр загружается долго или отсутствует, появляется доступный постер. |
-| Режим производительности | Авто (по умолчанию), Стандарт или Лёгкий |
+| Режим производительности | Авто (по умолчанию) · Стандарт · Лёгкий |
 | Палитра | Графит (по умолчанию) или Чёрный OLED |
 | Размер постеров | Компактный, Стандарт (по умолчанию) или Крупный |
 | Часы в шапке | Включены по умолчанию |
 | Верхняя навигация | Выключена по умолчанию. На широких экранах дублирует доступные разделы «Главная», «Фильмы» и «Сериалы». |
 
-**Авто** выбирает лёгкий профиль на LG webOS, Samsung Tizen, старых Chromium и устройствах, сообщающих о 2 ГБ ОЗУ или меньше. **Лёгкий** запрашивает кадры w780, освобождает лишние буферы и не загружает соседние кадры заранее. **Стандарт** использует w1280 с резервным w780, хранит четыре кадра и может заранее загрузить один следующий кадр после остановки фокуса. Изображения берутся из источников Lampa. Внешних зависимостей и аналитики нет.
+### Производительность
 
-## Кадры с Google TV Streamer
+- **Авто** выбирает профиль по платформе, версии браузера и доступным сведениям об устройстве.
+- **Стандарт** загружает w1280 с резервным w780, хранит четыре кадра и может заранее загрузить следующий.
+- **Лёгкий** использует w780 без кэша кадров и предзагрузки соседнего изображения.
 
-![Главная с Hero](assets/screenshots/home-hero.png)
+---
 
-![OLED без Hero](assets/screenshots/home-oled.png)
-
-![Карточка фильма](assets/screenshots/full-card.png)
-
-![Настройки](assets/screenshots/settings.png)
-
-![Верхняя навигация](assets/screenshots/top-nav.png)
-
-## Разработка
-
-`npm ci` → `npm run build` → `npm test` → `node tests/layout.cjs` (Chrome)
-
-[Changelog](CHANGELOG.md) · [MIT](LICENSE) · [DanielFadeeev](https://github.com/DanielFadeeev)
+[Changelog](CHANGELOG.md) · [MIT](LICENSE) · [Lampa Club](store/listing.md)
