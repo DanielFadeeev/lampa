@@ -5,7 +5,7 @@
         state.warmImages.forEach(function (image) {
             image.onload = image.onerror = null;
             try {
-                if (image.removeAttribute) image.removeAttribute('src');
+                if (image.removeAttribute) resetBitmap(image);
                 else image.src = '';
             } catch (ignore) {}
         });

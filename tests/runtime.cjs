@@ -302,8 +302,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.5.8','1.5.9'));await sleep(100);
-    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
+    t.w.eval(code.replaceAll('1.6.0','1.6.1'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,7);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
@@ -470,6 +470,33 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         ui.destroy();
         assert.equal(env.d.querySelector('.atvp-leaving,.atvp-full'),null);
         env.dom.window.close();
+    }
+    for(const [locale,label,mode] of [['ru','Графит','standard'],['en','Graphite','light'],['uk','Графіт','auto']]){
+        const g=setup(1280), dict={};
+        g.storage.atvp_perf_mode=mode;
+        if(mode==='auto') Object.defineProperty(g.w.navigator,'deviceMemory',{value:2});
+        g.w.Lampa.Lang={add:d=>Object.assign(dict,d),translate:k=>dict[k][locale]};
+        const rows=[1,2,3,4].map(n=>g.card(movie(n)));
+        g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
+        g.load();await sleep(90);g.finishImages();await sleep(700);
+        const ui=g.w.__apple_tv_plus_ui;
+        assert.equal(!!ui.nextImage,mode==='standard');
+        assert.equal(g.fields[3].param.values.graphite,label);
+        for(const hero of [true,false]){
+            g.fields[0].onChange(hero);
+            for(const c of rows){
+                g.focus(c);await sleep(45);
+                assert.equal(g.d.querySelector('.card.focus'),c);
+                if(hero)assert.equal(ui.currentCard,c);
+            }
+        }
+        assert.ok(!ui.nextImage);
+        g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
+        assert.ok(ui.oled && g.d.body.matches('.atvp-large.atvp-clock-off'));
+        g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home'));
+        g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
+        ui.destroy();assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
+        g.dom.window.close();
     }
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);

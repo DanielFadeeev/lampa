@@ -1,3 +1,57 @@
+    var options = [
+        ['hero_enabled',true], ['perf_mode','auto',['auto','standard','light']],
+        ['theme_enabled',true], ['palette','graphite',['graphite','oled']],
+        ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false]
+    ];
+    var prefs = {theme_enabled:true,head_clock:true};
+    function updateNav(on) {
+        var jq = jquery(), host = document.querySelector('.head__actions');
+        if (!on && state.nav) {
+            if (jq) jq(state.nav).remove();
+            else if (state.nav.parentNode) state.nav.parentNode.removeChild(state.nav);
+            state.nav = null;
+        }
+        if (!on || !host || !jq || state.nav) return;
+        var nav = make('div','atvp-nav');
+        ['main','movie','tv'].forEach(function (action) {
+            var selector = '.menu__item[data-action="' + action + '"]';
+            var source = document.querySelector(selector);
+            if (!source) return;
+            var button = make('div','head__action selector atvp-nav-item');
+            button.textContent = (source.querySelector('.menu__text') || source).textContent.trim();
+            jq(button).on('hover:enter',function () { jq(selector).first().trigger('hover:enter'); });
+            nav.appendChild(button);
+        });
+        if (nav.firstChild) {
+            host.insertBefore(nav,host.firstChild);
+            state.nav = nav;
+        }
+    }
+    function appearance(on) {
+        var body = document.body;
+        body.classList.toggle('atvp-ui',on);
+        body.classList.toggle('atvp-light',on && !!state.light);
+        body.classList.toggle('atvp-clock-off',on && !prefs.head_clock);
+        body.classList.toggle('atvp-compact',on && prefs.poster_size === 'compact');
+        body.classList.toggle('atvp-large',on && prefs.poster_size === 'large');
+        var style = document.getElementById(STYLE_ID);
+        var oled = prefs.palette === 'oled';
+        if (style && state.oled !== oled) {
+            style.textContent = oled ? css.replace(/#07080b/g,'#000000').replace(/rgba\(7,8,11,/g,'rgba(0,0,0,') : css;
+            state.oled = oled;
+        }
+        if (style) style.disabled = !on;
+        updateNav(on && prefs.top_nav);
+    }
+    function applyOption(key,value) {
+        if (key === 'hero_enabled') return changeHero(value);
+        if (key === 'perf_mode') { changePerf(value); appearance(prefs.theme_enabled); return; }
+        prefs[key] = key === 'palette' || key === 'poster_size' ? value : enabled(value);
+        if (key === 'theme_enabled') {
+            if (!prefs.theme_enabled) pauseTheme();
+            else { appearance(true); refresh(); }
+        } else appearance(prefs.theme_enabled);
+    }
     function enabled(value) {
         return value !== false && value !== 'false' && value !== '0' && value !== 0;
     }
@@ -51,7 +105,12 @@
             try {
                 state.heroEnabled = enabled(app.Storage.get(HERO_KEY, true));
                 changePerf(app.Storage.get(PERF_KEY, 'auto'));
+                options.slice(2).forEach(function (opt) {
+                    var value = app.Storage.get('atvp_' + opt[0],opt[1]);
+                    prefs[opt[0]] = opt[2] ? value : enabled(value);
+                });
                 state.storage = app.Storage;
+                appearance(prefs.theme_enabled);
             } catch (ignore) { /* retry when Lampa is ready */ }
         }
         var api = app.SettingsApi;
@@ -60,50 +119,79 @@
         // with no references to a previous instance after destroy().
         var bridge = window.__atvp_settings;
         if (!bridge || bridge.api !== api) {
-            bridge = { api: api, change: null };
-            var field = {
-                component: 'interface',
-                param: { name: HERO_KEY, type: 'trigger', 'default': true },
-                field: { name: 'Верхний баннер (Hero)', description: 'Горизонт · информация о выбранном фильме на главной' },
-                onChange: function (value) {
-                    // SettingsApi persists trigger values before onChange.
-                    if (bridge.change) bridge.change(value);
-                }
+            bridge = { api: api, fields: [], component: 'interface' };
+            var lang = app.Lang;
+            var labels = {
+                horizon: ['Горизонт','Horizon','Горизонт'],
+                hero_enabled: ['Верхний баннер (Hero)','Top banner (Hero)','Верхній банер (Hero)'],
+                summary: ['Информация о выбранном фильме на главной','Selected title on the home screen','Інформація про вибраний фільм на головній'],
+                perf_mode: ['Режим производительности','Performance mode','Режим продуктивності'],
+                device: ['Авто подбирает качество фона для устройства','Auto adjusts artwork quality for your device','Авто добирає якість фону для пристрою'],
+                theme_enabled: ['Включить тему','Enable theme','Увімкнути тему'],
+                palette: ['Палитра','Palette','Палітра'],
+                poster_size: ['Размер постеров','Poster size','Розмір постерів'],
+                head_clock: ['Часы в шапке','Header clock','Годинник у шапці'],
+                top_nav: ['Верхняя навигация','Top navigation','Верхня навігація'],
+                graphite: ['Графит','Graphite','Графіт'], oled: ['Чёрный OLED','OLED black','Чорний OLED'],
+                auto: ['Авто','Auto','Авто'], light: ['Лёгкий','Light','Легкий'],
+                standard: ['Стандарт','Standard','Стандарт'], compact: ['Компактный','Compact','Компактний'],
+                large: ['Крупный','Large','Великий']
             };
-            try { api.addParam(field); } catch (ignore) { return; }
-            bridge.field = field;
+            var dict = {};
+            Object.keys(labels).forEach(function (key) {
+                var a = labels[key];
+                dict['atvp_' + key] = { ru: a[0], en: a[1], uk: a[2] };
+            });
+            try { if (lang && lang.add) lang.add(dict); } catch (ignore) {}
+            var tr = function (key) {
+                var id = 'atvp_' + key;
+                try {
+                    var text = lang && lang.translate && lang.translate(id);
+                    if (text && text !== id) return text;
+                } catch (ignore) {}
+                return labels[key][0];
+            };
+            if (api.addComponent) {
+                try {
+                    api.addComponent({component:'atvp_horizon',name:tr('horizon'),icon:'<svg viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 21h26M7 17a9 9 0 0 1 18 0"/></svg>'});
+                    bridge.component = 'atvp_horizon';
+                } catch (ignore) {}
+            }
+            options.forEach(function (opt) {
+                var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
+                if (opt[2]) {
+                    param.values = {};
+                    opt[2].forEach(function (v) { param.values[v] = tr(v); });
+                }
+                var item = {component:bridge.component,param:param,field:{name:tr(key)},onChange:function (v) {
+                    if (bridge.apply) bridge.apply(key,v);
+                }};
+                if (key === 'hero_enabled') item.field.description = tr('summary');
+                if (key === 'perf_mode') item.field.description = tr('device');
+                try { api.addParam(item); bridge.fields.push(item); } catch (ignore) {}
+            });
             window.__atvp_settings = bridge;
         }
-        if (!bridge.perf && !bridge.perfAttempted) {
-            bridge.perfAttempted = true;
-            var perf = {
-                component: 'interface',
-                param: { name: PERF_KEY, type: 'select', values: { auto: 'Авто', standard: 'Стандарт', light: 'Лёгкий' }, 'default': 'auto' },
-                field: { name: 'Режим производительности', description: 'Горизонт · Авто подбирает качество фона и плавность переходов для устройства' },
-                onChange: function (value) { if (bridge.changePerf) bridge.changePerf(value); }
-            };
-            try { api.addParam(perf); bridge.perf = perf; } catch (ignore) { /* Hero remains available. */ }
-        }
-        bridge.changePerf = changePerf;
-        bridge.change = changeHero;
+        bridge.apply = applyOption;
         state.settings = bridge;
     }
     function releaseSettings() {
         var bridge = state.settings;
-        if (!bridge || bridge.change !== changeHero) return;
-        bridge.change = bridge.changePerf = null;
+        if (!bridge || bridge.apply !== applyOption) return;
+        bridge.apply = null;
         state.settings = state.storage = null;
         try {
-            var fields = bridge.api.getParam && bridge.api.getParam('interface');
-            if (Object.prototype.toString.call(fields) !== '[object Array]' ||
-                (Object.isFrozen && Object.isFrozen(fields))) return;
-            var index = fields.indexOf(bridge.field);
-            if (index < 0) return;
-            var other = bridge.perf ? fields.indexOf(bridge.perf) : -1;
-            if (other >= 0) fields.splice(other, 1);
-            fields.splice(fields.indexOf(bridge.field), 1);
+            if (bridge.component === 'atvp_horizon' && bridge.api.removeComponent) bridge.api.removeComponent(bridge.component);
+            else {
+                var fields = bridge.api.getParam && bridge.api.getParam(bridge.component);
+                if (Object.prototype.toString.call(fields) !== '[object Array]' || (Object.isFrozen && Object.isFrozen(fields))) return;
+                bridge.fields.forEach(function (field) {
+                    var i = fields.indexOf(field);
+                    if (i >= 0) fields.splice(i,1);
+                });
+            }
             window.__atvp_settings = null;
-        } catch (ignore) { /* Read-only registries retain the inert dispatcher. */ }
+        } catch (ignore) {}
     }
     function bindHeroInput(on) {
         if (!!state.inputBound === on) return;
@@ -118,6 +206,8 @@
     }
     function hookLampa() {
         registerSettings();
+        if (!prefs.theme_enabled) return;
+        if (prefs.top_nav && !state.nav) updateNav(true);
         bindHeroInput(state.heroEnabled);
         var jq = jquery();
         if (!state.heroEnabled && state.jqueryBound) {

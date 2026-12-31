@@ -1,10 +1,34 @@
+    function stopNext() {
+        window.clearTimeout(state.nextTimer);
+        state.nextTimer = 0;
+        if (state.nextImage) resetBitmap(state.nextImage);
+        state.nextImage = null;
+    }
+    function prepareNext(card) {
+        stopNext();
+        if (state.light || !state.heroEnabled || !card.nextElementSibling) return;
+        state.nextTimer = window.setTimeout(function () {
+            state.nextTimer = 0;
+            var next = card.nextElementSibling;
+            if (!next || !next.classList.contains('card') || state.light || !state.heroEnabled ||
+                !state.homeActive || state.currentCard !== card || document.hidden || !state.root.contains(next)) return;
+            var url = artwork(cardData(next));
+            if (!url || cachedFrame(url) || url === state.loadedImageURL) return;
+            var img = state.nextImage = new window.Image();
+            img.decoding = 'async';
+            img.fetchPriority = 'low';
+            img.onload = img.onerror = stopNext;
+            img.src = url;
+        }, 650);
+    }
     function cancelImage() {
+        stopNext();
         window.clearTimeout(state.coverTimer);
         state.coverTimer = 0;
         state.imageRequestID++;
         if (state.requestedImage) {
             state.requestedImage.onload = state.requestedImage.onerror = null;
-            state.requestedImage.removeAttribute('src');
+            resetBitmap(state.requestedImage);
         }
         state.requestedImage = null;
         // The pending URL never reached the screen; keep the bookkeeping equal
@@ -15,7 +39,7 @@
     function resetBitmap(image) {
         image.onload = image.onerror = null;
         // Drop the previous resource on old WebViews without an empty URL request.
-        if (state.light && image.hasAttribute('src')) {
+        if (state.light && image.hasAttribute && image.hasAttribute('src')) {
             image.setAttribute('src', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
         }
         image.removeAttribute('src');
@@ -293,6 +317,7 @@
             state.imageSettled = true;
             rememberFrame(url, image);
             showSlot(nextSlot);
+            prepareNext(card);
             return;
         }
         var requestID = state.imageRequestID;
@@ -316,6 +341,7 @@
             state.imageRetryAfter = 0;
             state.imageSettled = true;
             showSlot(nextSlot);
+            prepareNext(card);
         };
         image.onerror = function () {
             if (state.destroyed || state.imageRequestID !== requestID) return;
@@ -332,7 +358,7 @@
             showCover(card);
             image.classList.remove('atvp-image-visible');
             image.onload = image.onerror = null;
-            image.removeAttribute('src');
+            resetBitmap(image);
             state.requestedImage = null;
             state.imageURL = '';
             state.imageSettled = true;

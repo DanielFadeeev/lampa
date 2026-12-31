@@ -31,7 +31,7 @@ async function checkSeam(page,y,width) {
     const root=document.querySelector('.activity');
     document.querySelector('.card').card_data={title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
     window.active={component:'main',activity:{render:()=>root}};
-    window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>{if(f.param.name==="atvp_hero_enabled")window.field=f;else window.perf=f}}};
+    window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>{if(f.param.name==="atvp_hero_enabled")window.field=f;else if(f.param.name==="atvp_perf_mode")window.perf=f;else (window.opts=window.opts||{})[f.param.name]=f}}};
    });
    await page.addScriptTag({path:'apple.js'});
    await page.waitForFunction(()=>document.querySelector('.atvp-hero__title')?.textContent);
@@ -154,6 +154,31 @@ async function checkSeam(page,y,width) {
     }
     await page.evaluate(()=>{window.perf.onChange('auto');window.field.onChange(true)});
    }
+   if(width===1280)await page.evaluate(()=>{
+    const set=(key,v)=>window.opts['atvp_'+key].onChange(v);
+    const card=document.querySelector('.card'),line=card.closest('.items-line');
+    const copy=line.cloneNode(true);
+    copy.querySelector('.card').classList.remove('focus');
+    line.parentNode.appendChild(copy);
+    for(const hero of [true,false]){
+     window.field.onChange(hero);
+     for(const size of ['large','compact','standard']){
+      set('poster_size',size);
+      card.classList.remove('focus');
+      const next=copy.querySelector('.card');
+      next.classList.add('focus');
+      next.dispatchEvent(new Event('hover:focus'));
+      if(!next.offsetWidth || !next.matches('.focus') || getComputedStyle(next.querySelector('img')).visibility==='hidden')throw Error('row 2');
+      next.classList.remove('focus');card.classList.add('focus');
+     }
+    }
+    copy.remove();
+    set('palette','oled');set('head_clock',false);set('top_nav',true);
+    set('theme_enabled',false);
+    if(document.querySelector('.atvp-ui,.atvp-nav,.atvp-home'))throw Error('theme off');
+    set('theme_enabled',true);set('palette','graphite');set('head_clock',true);set('top_nav',false);
+    window.field.onChange(true);
+   });
    const off=await page.evaluate(()=>{
     window.field.onChange('false');
     const rect=s=>document.querySelector(s).getBoundingClientRect();

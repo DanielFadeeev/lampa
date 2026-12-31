@@ -39,7 +39,7 @@ const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
 assert.equal(subtrees.length, 3, 'focused card, bootstrap and bounded detail handoff');
 assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.entryObserver\.observe\(root|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
-assert.match(runtime, /VERSION = '1\.5\.8'/);
+assert.match(runtime, /VERSION = '1\.6\.0'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
 assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 assert.ok(bundle.includes(read('src/noshots-compat.js').replace(/\r\n/g,'\n')));
@@ -52,3 +52,6 @@ for(const transition of ['entering','previewing']){
 }
 assert.doesNotMatch(embedded,/\.full-start-new__body\s*\{[^}]*align-items: center/);
 console.log('PASS contracts');
+
+assert.doesNotMatch(bundle,/AppleTVPlusUI|will-change:/);
+for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav'])assert.ok(runtime.includes(key));

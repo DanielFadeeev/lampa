@@ -1,5 +1,10 @@
     function queueFocus(card, dirty) {
         if (state.destroyed || !state.homeActive || document.hidden || !card || !state.root || !state.root.contains(card)) return;
+        // Native focus can move without a keydown on TV remotes.
+        if (state.alignTimer && state.currentCard && state.currentCard !== card) {
+            window.clearTimeout(state.alignTimer);
+            state.alignTimer = 0;
+        }
         if (card === state.pendingCard) return;
         if (card === state.currentCard && !state.pendingCard && !dirty && (state.imageSettled || state.imageTimer)) return;
         clearFocus();

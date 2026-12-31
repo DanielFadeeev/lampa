@@ -57,7 +57,7 @@
             state.initPatched = true;
         }
         state.repairs++;
-        if (window.console && console.info) console.info('AppleTVPlusUI: repaired No Shots recursive render timer');
+        if (window.console && console.info) console.info('Horizon: repaired No Shots recursive render timer');
     }
     function bind() {
         var lampa = window.Lampa;

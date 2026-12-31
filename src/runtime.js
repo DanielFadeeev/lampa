@@ -1,5 +1,5 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.5.8 — Android TV / low-paint edition.
+ * Горизонт (Horizon) theme for Lampa 1.6.0 — Android TV / low-paint edition.
  * No storage writes, telemetry or external dependencies. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.5.8';
+    var VERSION = '1.6.0';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -22,7 +22,7 @@
         else {
             // 1.0.0 did not expose its event handlers. A reload is the only safe
             // upgrade: do not leave two competing observers/heroes running.
-            console.warn('AppleTVPlusUI: restart Lampa to apply version ' + VERSION);
+            console.warn('Horizon: restart Lampa to apply version ' + VERSION);
             return;
         }
     }
@@ -177,6 +177,7 @@
         state.bootstrapTimer = 0;
         state.stats.refreshes++;
         hookLampa();
+        if (!prefs.theme_enabled) return;
         var active = activeActivity();
         var root = active && active.root;
         // Navigation observation is independent of card and Hero observers.
@@ -298,12 +299,20 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
-        finishEntry();
+        pauseTheme();
         if (compat && compat.destroy) compat.destroy();
+        releaseSettings();
+        document.removeEventListener('load', loadedPoster, true);
+        document.removeEventListener('visibilitychange', visibilityChange);
+        document.removeEventListener('DOMContentLoaded', start);
+        var style = document.getElementById(STYLE_ID);
+        if (style && style.parentNode) style.parentNode.removeChild(style);
+    }
+    function pauseTheme() {
+        finishEntry();
         stopWarmup();
         releaseBridge();
         clearPreview();
-        releaseSettings();
         cancelRefresh();
         [state.mountObserver, state.activityObserver, state.homeObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
         detachHome();
@@ -314,9 +323,6 @@
         }
         state.fullRoot = state.mount = null;
         bindHeroInput(false);
-        document.removeEventListener('load', loadedPoster, true);
-        document.removeEventListener('visibilitychange', visibilityChange);
-        document.removeEventListener('DOMContentLoaded', start);
         if (state.jquery && state.jqueryBound) state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
         state.jqueryBound = false;
         state.jquery = null;
@@ -324,12 +330,7 @@
         if (bridge && bridge.callback === activityEvent) bridge.callback = null;
         if (bridge && bridge.fullCallback === warmDetail) bridge.fullCallback = null;
         if (bridge && bridge.lineCallback === lineEvent) bridge.lineCallback = null;
-        var style = document.getElementById(STYLE_ID);
-        if (style && style.parentNode) style.parentNode.removeChild(style);
-        if (document.body) {
-            document.body.classList.remove('atvp-ui');
-            document.body.classList.remove('atvp-light');
-        }
+        if (document.body) appearance(false);
     }
     state.destroy = destroy;
     state.refresh = scheduleRefresh;
@@ -338,7 +339,7 @@
     // download. Only those need a load-time fade; other templates own it.
     function loadedPoster(event) {
         var img = event.target;
-        if (!img || img.tagName !== 'IMG' || !img.animate || !img.classList.contains('card__img') ||
+        if (!prefs.theme_enabled || !img || img.tagName !== 'IMG' || !img.animate || !img.classList.contains('card__img') ||
             !img.naturalWidth || /img_(load|broken)\.svg/.test(img.src) || document.hidden) return;
         var card = img.parentNode && img.parentNode.parentNode;
         if (!card || !card.card_data || !card.classList.contains('card--loaded') ||
@@ -362,7 +363,7 @@
         document.addEventListener('load', loadedPoster, true);
         document.addEventListener('visibilitychange', visibilityChange);
         scheduleRefresh();
-        console.info('AppleTVPlusUI ready', VERSION);
+        console.info('Horizon ready', VERSION);
     }
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start);
