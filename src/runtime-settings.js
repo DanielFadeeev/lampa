@@ -155,27 +155,19 @@
                 var a = labels[key];
                 dict['atvp_' + key] = { ru: a[0], en: a[1], uk: a[2] };
             });
-            var templates = false;
-            try {
-                if (lang && lang.add) {
-                    lang.add(dict);
-                    templates = true;
-                }
-            } catch (ignore) {}
+            try { if (lang && lang.add) lang.add(dict); } catch (ignore) {}
             var tr = function (key) {
                 var id = 'atvp_' + key;
                 try {
                     var text = lang && lang.translate && lang.translate(id);
-                    if (text && text !== id) return text;
+                    if (typeof text === 'string' && text && !/(#\{|atvp_|undefined|NaN)/.test(text)) return text;
                 } catch (ignore) {}
                 return labels[key][0];
             };
-            var label = function (key) {
-                return templates ? '#{atvp_' + key + '}' : tr(key);
-            };
             if (api.addComponent) {
                 try {
-                    api.addComponent({component:'atvp_horizon',name:label('horizon'),icon:'<svg viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 21h26M7 17a9 9 0 0 1 18 0"/></svg>'});
+                    bridge.section = {component:'atvp_horizon',name:tr('horizon'),icon:'<svg viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 21h26M7 17a9 9 0 0 1 18 0"/></svg>'};
+                    api.addComponent(bridge.section);
                     bridge.component = 'atvp_horizon';
                 } catch (ignore) {}
             }
@@ -183,16 +175,49 @@
                 var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
                 if (opt[2]) {
                     param.values = {};
-                    opt[2].forEach(function (v) { param.values[v] = label(v); });
+                    opt[2].forEach(function (v) { param.values[v] = tr(v); });
                 }
-                var item = {component:bridge.component,param:param,field:{name:label(key)},onChange:function (v) {
+                var item = {component:bridge.component,param:param,field:{name:tr(key)},onChange:function (v) {
                     if (bridge.apply) bridge.apply(key,v);
                 }};
-                if (key === 'hero_enabled') item.field.description = label('summary');
-                if (key === 'perf_mode') item.field.description = label('device');
+                if (key === 'hero_enabled') item.field.description = tr('summary');
+                if (key === 'perf_mode') item.field.description = tr('device');
                 try { api.addParam(item); bridge.fields.push(item); } catch (ignore) {}
             });
+            bridge.translate = function (event) {
+                if (!event || event.name !== 'language') return;
+                if (bridge.section) {
+                    bridge.section.name = tr('horizon');
+                    var title = document.querySelector('[data-component="atvp_horizon"] .settings-folder__name');
+                    if (title) title.textContent = bridge.section.name;
+                }
+                bridge.fields.forEach(function (item) {
+                    var param = item.param;
+                    var key = param.name.slice(5);
+                    item.field.name = tr(key);
+                    if (item.field.description) item.field.description = tr(key === 'hero_enabled' ? 'summary' : 'device');
+                    if (param.values) Object.keys(param.values).forEach(function (v) { param.values[v] = tr(v); });
+                    var row = document.querySelector('.settings-param[data-name="' + param.name + '"]');
+                    if (!row) return;
+                    var name = row.querySelector('.settings-param__name');
+                    var description = row.querySelector('.settings-param__descr');
+                    if (name) name.textContent = item.field.name;
+                    if (description && item.field.description) description.textContent = item.field.description;
+                    if (param.values) {
+                        var value = row.querySelector('.settings-param__value');
+                        var selected = key === 'perf_mode' ? state.perfMode : prefs[key];
+                        if (value) value.textContent = param.values[selected] || param.values[param['default']];
+                    }
+                });
+            };
             window.__atvp_settings = bridge;
+        }
+        var listener = app.Storage && app.Storage.listener;
+        if (listener && listener.follow && listener.remove && bridge.translate) {
+            try {
+                listener.follow('change',bridge.translate);
+                bridge.listener = listener;
+            } catch (ignore) {}
         }
         bridge.apply = applyOption;
         state.settings = bridge;
@@ -201,6 +226,10 @@
         var bridge = state.settings;
         if (!bridge || bridge.apply !== applyOption) return;
         bridge.apply = null;
+        if (bridge.listener) {
+            try { bridge.listener.remove('change',bridge.translate); } catch (ignore) {}
+            bridge.listener = null;
+        }
         state.settings = state.storage = null;
         try {
             if (bridge.component === 'atvp_horizon' && bridge.api.removeComponent) bridge.api.removeComponent(bridge.component);

@@ -1041,7 +1041,7 @@ body.atvp-ui.atvp-oled {
     background: #000000 !important;
 }
 body.atvp-ui.atvp-oled .background { opacity: 0 !important; }
-body.atvp-ui.atvp-oled .activitys > .activity:not(.atvp-entering),
+body.atvp-ui.atvp-oled .activitys > .activity.activity--active:not(.atvp-entering),
 body.atvp-ui.atvp-oled .atvp-hero,
 body.atvp-ui.atvp-oled .atvp-preview { background: #000000; }
 body.atvp-ui.atvp-oled .card__view { background: #0a0a0c; }

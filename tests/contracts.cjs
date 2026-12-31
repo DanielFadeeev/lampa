@@ -65,4 +65,8 @@ assert.equal(compactCss('/* test */ .a .b { width: calc(10px + env(safe-area-ins
 assert.match(css,/body\.atvp-ui\.atvp-oled \.background.*opacity: 0 !important/);
 assert.doesNotMatch(runtime,/css\.replace/);
 assert.match(runtime,/cover.complete && cover.naturalWidth/);
+assert.ok(!bundle.includes('#{atvp_'));
+assert.match(css,/\.atvp-oled \.activitys > \.activity\.activity--active:not\(\.atvp-entering\)/);
+assert.equal(JSON.parse(read('package.json')).version,'1.6.0');
+assert.doesNotMatch(bundle,/scale\s*\(/);
 console.log('PASS contracts');

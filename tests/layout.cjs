@@ -13,6 +13,7 @@ async function checkSeam(page,y,width) {
  const browser=await chromium.launch({channel:'chrome'});
  try {
   const page=await browser.newPage(), errors=[];
+  page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())});
   page.on('pageerror',e=>errors.push(e.message));
   for(const [width,height] of [[390,844],[768,1024],[789,600],[790,600],[800,600],[1366,768],[3440,1440],[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
    await page.setViewportSize({width,height});
@@ -154,16 +155,31 @@ async function checkSeam(page,y,width) {
     }
     await page.evaluate(()=>{window.perf.onChange('auto');window.field.onChange(true)});
    }
-   if(width===1280)await page.evaluate(()=>{
+   if([390,1280,1920].includes(width))await page.evaluate(()=>{
     const set=(key,v)=>window.opts['atvp_'+key].onChange(v);
     const card=document.querySelector('.card'),line=card.closest('.items-line');
+    if(!card.querySelector('img'))card.innerHTML='<div class="card__view"><img class="card__img"></div>';
+    document.querySelector('.head__body').insertAdjacentHTML('beforeend','<div class="head__actions"></div><div class="head__time">12:00</div>');
+    document.body.insertAdjacentHTML('beforeend','<div class="menu__item" data-action="main">Home</div>');
+    let actions=0;
+    const jq=el=>({
+     on(types,fn){for(const type of types.split(' '))el.addEventListener(type,fn)},
+     off(){},remove(){el.remove()},data(){},first(){return this},
+     trigger(){actions++}
+    });
+    jq.fn={on:true};
     const copy=line.cloneNode(true);
     copy.querySelector('.card').classList.remove('focus');
     line.parentNode.appendChild(copy);
-    for(const hero of [true,false]){
+    for(const palette of ['graphite','oled']){
+     set('palette',palette);
+     for(const hero of [true,false]){
      window.field.onChange(hero);
+     if(!!document.querySelector('.atvp-hero')!==hero)throw Error('Hero state');
+     const widths={};
      for(const size of ['large','compact','standard']){
       set('poster_size',size);
+      widths[size]=card.offsetWidth;
       card.classList.remove('focus');
       const next=copy.querySelector('.card');
       next.classList.add('focus');
@@ -171,14 +187,25 @@ async function checkSeam(page,y,width) {
       if(!next.offsetWidth || !next.matches('.focus') || getComputedStyle(next.querySelector('img')).visibility==='hidden')throw Error('row 2');
       next.classList.remove('focus');card.classList.add('focus');
      }
+     if(!(widths.compact<widths.standard&&widths.standard<widths.large))throw Error('Poster widths '+innerWidth+' '+hero+' '+JSON.stringify(widths));
     }
-    copy.remove();
-    set('palette','oled');set('head_clock',false);set('top_nav',true);
+    const clock=document.querySelector('.head__time');
+    set('head_clock',true);
+    if(!clock.offsetWidth)throw Error('Clock missing');
+    window.$=jq;
+    set('head_clock',false);set('top_nav',true);
+    const nav=document.querySelector('.atvp-nav-item'),before=actions;
+    if(clock.offsetWidth||!nav||!!nav.offsetWidth!==(innerWidth>800))throw Error('Header controls');
+    nav.click();nav.dispatchEvent(new Event('hover:enter'));
+    if(actions!==before+1)throw Error('Duplicate navigation');
+    set('top_nav',false);
+    delete window.$;
+    if(document.querySelector('.atvp-nav'))throw Error('Navigation cleanup');
     const category=document.createElement('div'),home=document.querySelector('.atvp-home');
     category.className='activity activity--active';
     home.parentNode.appendChild(category);
     home.classList.remove('activity--active');
-    if(getComputedStyle(category).backgroundColor!=='rgb(0, 0, 0)'||getComputedStyle(home).visibility!=='hidden')throw Error('OLED category');
+    if(getComputedStyle(category).backgroundColor!==(palette==='oled'?'rgb(0, 0, 0)':'rgb(7, 8, 11)')||getComputedStyle(home).visibility!=='hidden')throw Error('OLED category');
     category.appendChild(line.cloneNode(true));
     const checkPoster=root=>{
      const img=root.querySelector('.card__img');
@@ -190,6 +217,8 @@ async function checkSeam(page,y,width) {
     checkPoster(category);
     category.remove();home.classList.add('activity--active');
     checkPoster(home);
+    }
+    copy.remove();
     set('theme_enabled',false);
     if(document.body.classList.contains('atvp-oled'))throw Error('OLED cleanup');
     if(document.querySelector('.atvp-ui,.atvp-nav,.atvp-home'))throw Error('theme off');

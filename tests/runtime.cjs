@@ -487,27 +487,47 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const g=setup(1280), dict={};
         g.storage.atvp_perf_mode=mode;
         g.storage.atvp_top_nav='';
+        g.storage.atvp_palette='corrupt';
+        g.storage.atvp_poster_size={};
+        g.storage.atvp_head_clock='bad';
         g.d.body.insertAdjacentHTML('afterbegin','<div class="head__actions"></div><div class="menu__item" data-action="main">Home</div>');
         g.w.$=el=>({on(){},off(){},remove(){el.remove()}});
         g.w.$.fn={on:true};
         if(mode==='auto') Object.defineProperty(g.w.navigator,'deviceMemory',{value:2});
         let section;
         g.w.Lampa.SettingsApi.addComponent=value=>{section=value};
-        g.w.Lampa.Lang={add:d=>Object.assign(dict,d),translate:k=>dict[k][locale]};
+        let language=locale, change;
+        g.w.Lampa.Storage.listener={
+            follow:(type,fn)=>{if(type==='change')change=fn},
+            remove:(type,fn)=>{if(type==='change'&&fn===change)change=null}
+        };
+        g.w.Lampa.Lang={add:d=>Object.assign(dict,d),translate:k=>dict[k][language]};
         const rows=[1,2,3,4].map(n=>g.card(movie(n)));
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
         g.load();await sleep(90);g.finishImages();await sleep(700);
         const ui=g.w.__apple_tv_plus_ui;
-        assert.ok(!g.d.querySelector('.atvp-nav'));
+        assert.equal(g.fields.length,7);
+        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,7);
+        assert.ok(!g.d.querySelector('.atvp-nav,.atvp-oled,.atvp-clock-off,.atvp-compact,.atvp-large'));
         assert.equal(!!ui.nextImage,mode==='standard');
-        assert.equal(section.name,'#{atvp_horizon}');
-        assert.equal(g.fields[0].field.name,'#{atvp_hero_enabled}');
-        assert.equal(g.fields[0].field.description,'#{atvp_summary}');
-        const template=g.fields[3].param.values.graphite;
-        assert.equal(template,'#{atvp_graphite}');
-        const render=lang=>template.replace(/#\{([^}]+)\}/g,(_,key)=>dict[key][lang]);
-        assert.equal(render(locale),label);
-        assert.deepEqual(['ru','en','uk'].map(render),['Графит','Graphite','Графіт']);
+        assert.equal(g.fields[3].param.values.graphite,label);
+        g.d.body.insertAdjacentHTML('beforeend','<div data-component="atvp_horizon"><span class="settings-folder__name"></span></div><div class="settings-param" data-name="atvp_palette"><span class="settings-param__name"></span><span class="settings-param__value"></span></div>');
+        for(language of ['ru','en','uk']){
+
+            change({name:'language',value:language});
+            assert.equal(g.d.querySelector('.settings-folder__name').textContent,dict.atvp_horizon[language]);
+            assert.equal(g.d.querySelector('.settings-param__name').textContent,dict.atvp_palette[language]);
+            assert.equal(g.d.querySelector('.settings-param__value').textContent,dict.atvp_graphite[language]);
+            for(const {field,param} of g.fields){
+                for(const text of [field.name,field.description||'ok',...Object.values(param.values||{})]){
+                    assert.ok(text && !/#\{|atvp_|undefined|NaN/.test(text));
+                }
+            }
+            assert.equal(section.name,dict.atvp_horizon[language]);
+            assert.equal(g.fields[0].field.name,dict.atvp_hero_enabled[language]);
+            assert.equal(g.fields[0].field.description,dict.atvp_summary[language]);
+            assert.equal(g.fields[3].param.values.graphite,dict.atvp_graphite[language]);
+        }
         for(const hero of [true,false]){
             g.fields[0].onChange(hero);
             for(const c of rows){
@@ -522,18 +542,20 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));
         g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
-        ui.destroy();assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
+        ui.destroy();assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();
     }
     {
         const g=setup(1280);
         g.storage.atvp_theme_enabled=false;
+        g.storage.atvp_perf_mode='invalid';
         g.storage.atvp_palette='oled';
         g.load();
         assert.ok(!g.d.querySelector('.atvp-ui,.atvp-oled'));
         await sleep(60);
         assert.equal(g.fields[3].param.values.graphite,'Графит');
         const ui=g.w.__apple_tv_plus_ui, count=ui.stats.refreshes;
+        assert.equal(ui.perfMode,'auto');
         g.fields[0].onChange(false);
         assert.equal(ui.heroEnabled,false);
         assert.equal(ui.stats.refreshes,count);
