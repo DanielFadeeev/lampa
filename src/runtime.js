@@ -199,10 +199,10 @@
                 state.entryHome = state.root;
                 state.entryHome.classList.add('atvp-waiting');
                 root.classList.add('atvp-entering');
+                state.entryTimer = window.setTimeout(finishEntry, 4000);
             }
         }
-        if (state.entryHome && (!state.fullRoot.classList.contains('activity--load') ||
-            !document.documentElement.contains(state.entryHome) || state.heroEnabled)) finishEntry();
+        if (state.entryHome) checkEntry();
         if (state.preview && state.fullRoot === state.preview.parentNode &&
             !state.fullRoot.classList.contains('activity--load')) {
             retainBackdrop(state.fullRoot);

@@ -142,7 +142,26 @@
     }
     // Paint only information the user already saw on the selected tile.
     // Native Lampa retains all access checks, buttons and request handling.
+    function checkEntry() {
+        var root = state.fullRoot;
+        if (!state.entryHome || !root) return;
+        if (state.heroEnabled || !document.documentElement.contains(state.entryHome)) return finishEntry();
+        if (root.classList.contains('activity--load')) return;
+        if (root.querySelector('.full-start-new, .full-start, .empty')) return finishEntry();
+        if (state.entryObserver) return;
+        // A delayed template may arrive after Lampa clears its loading flag.
+        window.clearTimeout(state.entryTimer);
+        state.entryTimer = window.setTimeout(finishEntry, 750);
+        if (window.MutationObserver) {
+            state.entryObserver = new window.MutationObserver(checkEntry);
+            state.entryObserver.observe(root, { childList: true, subtree: true });
+        }
+    }
     function finishEntry() {
+        window.clearTimeout(state.entryTimer);
+        state.entryTimer = 0;
+        if (state.entryObserver) state.entryObserver.disconnect();
+        state.entryObserver = null;
         if (!state.entryHome) return;
         state.entryHome.classList.remove('atvp-waiting');
         if (state.fullRoot) state.fullRoot.classList.remove('atvp-entering');

@@ -281,6 +281,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(slide.querySelector('.atvp-preview'),null);
         if(signal){
             slide.classList.remove('activity--load');await Promise.resolve();
+            assert.ok(mainOff.el.classList.contains('atvp-waiting'));
+            slide.querySelector('.activity__body').insertAdjacentHTML('beforeend','<div class="full-start-new"></div>');
+            await Promise.resolve();
             assert.ok(!mainOff.el.classList.contains('atvp-waiting'));
             const native=slide.querySelector('img');
             assert.equal(native.getAttribute('src'),'/wide.jpg');
@@ -408,6 +411,35 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.ok(stale.querySelector('.atvp-pending'));
     await sleep(100);assert.equal(stale.querySelector('.atvp-pending'),null);
     g.w.__apple_tv_plus_ui.destroy();g.dom.window.close();
+    for(const hero of [true,false])for(const mode of ['standard','light']){
+        const env=setup(1280);
+        env.storage.atvp_perf_mode=mode;
+        env.storage.atvp_hero_enabled=hero;
+        env.mainActivity([{title:'Row',cards:[env.card(movie(1))]}]);
+        const main=env.activities.current;
+        env.load();await sleep(60);
+        const ui=env.w.__apple_tv_plus_ui;
+        assert.equal(ui.light,mode==='light');
+        const slide=env.activity('full','<div class="activity__body"></div><div class="activity__loader"></div>');
+        slide.classList.add('activity--load');
+        env.activities.current={component:'full',el:slide,id:1};
+        env.listeners.activity[0]({type:'start'});
+        assert.ok(slide.classList.contains(hero?'atvp-previewing':'atvp-entering'));
+        assert.equal(env.w.getComputedStyle(slide.querySelector('.activity__loader')).display,'none');
+        const timeoutCase=!hero && mode==='light';
+        if(timeoutCase){
+            const later=env.w.setTimeout.bind(env.w);
+            env.w.setTimeout=(fn,ms)=>later(fn,ms===750?40:ms);
+        }
+        slide.classList.remove('activity--load');await Promise.resolve();
+        if(!hero)assert.ok(ui.entryObserver);
+        if(!timeoutCase)slide.querySelector('.activity__body').innerHTML='<div class="full-start-new"></div>';
+        await sleep(timeoutCase?90:30);
+        assert.ok(!slide.classList.contains('atvp-entering'));
+        assert.ok(!ui.entryObserver&&!ui.entryTimer&&!ui.entryHome&&!ui.preview);
+        env.activities.current=main;env.listeners.activity[0]({type:'archive'});
+        ui.destroy();env.dom.window.close();
+    }
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

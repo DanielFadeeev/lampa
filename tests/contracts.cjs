@@ -33,8 +33,8 @@ assert.ok(!/Storage\s*\.\s*(?:set|add|remove|cache)\s*\(/.test(runtime), 'no Lam
 assert.ok(!/localStorage|sessionStorage/.test(runtime), 'no browser storage');
 assert.ok(!/setInterval\s*\(/.test(runtime), 'no setInterval polling');
 const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
-assert.equal(subtrees.length, 2, 'only the single focused card and the bounded bootstrap use subtree');
-assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
+assert.equal(subtrees.length, 3, 'focused card, bootstrap and bounded detail handoff');
+assert.ok(subtrees.every((l) => /state\.cardObserver\.observe\(card|state\.entryObserver\.observe\(root|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
 assert.match(runtime, /VERSION = '1\.5\.8'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
@@ -42,4 +42,10 @@ assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 assert.ok(bundle.includes(read('src/noshots-compat.js').replace(/\r\n/g,'\n')));
 assert.match(css,/\.layer--wheight\s*\{[^}]*position: relative;[^}]*z-index: 0;/);
 assert.doesNotMatch(bundle,/setInterval\s*\(|localStorage|sessionStorage|Storage\s*\.\s*set\s*\(/);
+for(const transition of ['entering','previewing']){
+    const selector='.activity--load.atvp-'+transition+' > .activity__loader';
+    assert.ok(embedded.includes(selector));
+    assert.match(embedded.slice(embedded.indexOf(selector)).split('}')[0],/display: none !important/);
+}
+assert.doesNotMatch(embedded,/\.full-start-new__body\s*\{[^}]*align-items: center/);
 console.log('PASS contracts');
