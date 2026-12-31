@@ -1041,9 +1041,8 @@ body.atvp-ui.atvp-oled {
     background: #000000 !important;
 }
 body.atvp-ui.atvp-oled .background { opacity: 0 !important; }
-body.atvp-ui.atvp-oled .activitys > .activity,
+body.atvp-ui.atvp-oled .activitys > .activity:not(.atvp-entering),
 body.atvp-ui.atvp-oled .atvp-hero,
-body.atvp-ui.atvp-oled .atvp-hero__stage,
 body.atvp-ui.atvp-oled .atvp-preview { background: #000000; }
 body.atvp-ui.atvp-oled .card__view { background: #0a0a0c; }
 body.atvp-ui.atvp-oled .head {
@@ -1052,8 +1051,10 @@ body.atvp-ui.atvp-oled .head {
 body.atvp-ui.atvp-oled .card__promo {
     background: linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0)) !important;
 }
-body.atvp-ui.atvp-oled .atvp-full .full-start-new {
-    background: linear-gradient(90deg,rgba(0,0,0,0.85) 0%,rgba(0,0,0,0.64) 49%,rgba(0,0,0,0.16) 100%);
+@media (max-width: 789px) {
+    body.atvp-ui.atvp-oled .atvp-full .full-start-new {
+        background: linear-gradient(90deg,rgba(0,0,0,0.85) 0%,rgba(0,0,0,0.64) 49%,rgba(0,0,0,0.16) 100%);
+    }
 }
 body.atvp-ui.atvp-oled .atvp-hero__stage:after {
     background: linear-gradient(0deg,#000000,rgba(0,0,0,0) 9%),

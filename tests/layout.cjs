@@ -14,7 +14,7 @@ async function checkSeam(page,y,width) {
  try {
   const page=await browser.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  for(const [width,height] of [[390,844],[768,1024],[800,600],[1366,768],[3440,1440],[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
+  for(const [width,height] of [[390,844],[768,1024],[789,600],[790,600],[800,600],[1366,768],[3440,1440],[960,540],[1280,720],[1920,1080],[2560,1080],[3840,2160]]){
    await page.setViewportSize({width,height});
    await page.goto('about:blank');
    await page.setContent(`<style>
@@ -232,6 +232,37 @@ async function checkSeam(page,y,width) {
     window.__apple_tv_plus_ui.refresh();
    });
    await page.waitForSelector('.atvp-full');
+   await page.evaluate(()=>{
+    const full=document.querySelector('.atvp-full');
+    const layers=document.createElement('div');
+    layers.className='activity__body';
+    layers.innerHTML='<div class="layer--wheight"><div class="full-start-new"></div></div><div class="atvp-preview"></div>';
+    full.appendChild(layers);
+    const set=palette=>window.opts.atvp_palette.onChange(palette);
+    const transparent='rgba(0, 0, 0, 0)';
+    let baseline;
+    for(const palette of ['graphite','oled']){
+     set(palette);
+     const panel=getComputedStyle(layers.querySelector('.full-start-new'));
+     if(innerWidth>=790){
+      if(panel.backgroundImage!=='none'||panel.backgroundColor!==transparent)throw Error(palette+' duplicate detail vignette at '+innerWidth);
+     }else if(!panel.backgroundImage.startsWith('linear-gradient('))throw Error(palette+' mobile gradient missing');
+     full.classList.add('atvp-entering');
+     if(getComputedStyle(full).backgroundColor!==transparent)throw Error(palette+' opaque entry');
+     full.classList.remove('atvp-entering');
+     const snapshot=['.head','.atvp-hero','.atvp-hero__stage','.atvp-hero__stage:after','.atvp-hero__shade','.full-start-new','.layer--wheight:before','.atvp-preview:before'].map(key=>{
+      const [selector,pseudo]=key.split(':');
+      const node=document.querySelector(selector);
+      const c=getComputedStyle(node,pseudo?'::'+pseudo:null);
+      const normalize=color=>color.replace(/(rgba?\()\d+, \d+, \d+/g,'$1RGB');
+      return [key,c.width,c.height,c.opacity,normalize(c.backgroundColor),normalize(c.backgroundImage)];
+     });
+     if(baseline && JSON.stringify(snapshot)!==baseline)throw Error('Palette geometry or transparency mismatch at '+innerWidth);
+     baseline=JSON.stringify(snapshot);
+    }
+    set('graphite');
+    layers.remove();
+   });
    await page.evaluate(()=>{
     const style=document.createElement('style');
     style.textContent='.activity{transition:opacity .3s;opacity:0}.activity--active{opacity:1}';
