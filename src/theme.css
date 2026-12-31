@@ -119,6 +119,8 @@ body.atvp-ui .simple-button {
 /* Native advanced-animation also translates the entire activity body on entry.
    A fixed hero outside that body must not separate from its moving catalogue. */
 body.atvp-ui .atvp-home > .activity__body,
+body.atvp-ui .activity.atvp-full,
+body.atvp-ui .activity.atvp-full.activity--load > .activity__body,
 body.atvp-ui .atvp-full > .activity__body {
     animation: none !important;
     -webkit-animation: none !important;
@@ -136,6 +138,10 @@ body.atvp-ui .activity.atvp-full {
     animation: none !important;
 }
 body.atvp-ui .activity.atvp-full { overflow: hidden; }
+/* Keep the last catalogue frame behind the native loader only. */
+body.atvp-ui .activity.atvp-no-hero.atvp-waiting { opacity: 1 !important; pointer-events: none; }
+body.atvp-ui .activity.atvp-full.atvp-entering.activity--load { background: transparent !important; }
+body.atvp-ui .activity.atvp-full.atvp-entering.activity--load > .activity__body { opacity: 0 !important; }
 body.atvp-ui .activity.atvp-full:not(.activity--active) { pointer-events: none; }
 
 /* The focus ring fades without resizing a card or repainting a moving shadow. */

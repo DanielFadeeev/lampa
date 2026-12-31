@@ -140,7 +140,7 @@
         if (state.mount !== mount) {
             if (state.mountObserver) state.mountObserver.disconnect();
             state.mount = mount;
-            state.mountObserver = new MutationObserver(scheduleRefresh);
+            state.mountObserver = new MutationObserver(navigationChange);
             // Direct activity additions/removals, not every descendant class.
             state.mountObserver.observe(mount, { childList: true });
         }
@@ -154,10 +154,10 @@
             }
             if (records.some(function (record) {
                 // Presentation classes are our own writes, not navigation.
-                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|previewing)\b/g, '').replace(/\s+/g, ' ').trim();
-                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|previewing)\b/g, '').replace(/\s+/g, ' ').trim();
+                var before = String(record.oldValue || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering)\b/g, '').replace(/\s+/g, ' ').trim();
+                var after = String(record.target.className || '').replace(/\batvp-(?:home|no-hero|full|previewing|waiting|entering)\b/g, '').replace(/\s+/g, ' ').trim();
                 return before !== after;
-            })) scheduleRefresh();
+            })) navigationChange();
         });
         var activities = mount.querySelectorAll('.activity');
         for (var i = 0; i < activities.length; i++) state.activityObserver.observe(activities[i], { attributes: true, attributeFilter: ['class'], attributeOldValue: true });

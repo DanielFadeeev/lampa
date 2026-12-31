@@ -142,7 +142,14 @@
     }
     // Paint only information the user already saw on the selected tile.
     // Native Lampa retains all access checks, buttons and request handling.
+    function finishEntry() {
+        if (!state.entryHome) return;
+        state.entryHome.classList.remove('atvp-waiting');
+        if (state.fullRoot) state.fullRoot.classList.remove('atvp-entering');
+        state.entryHome = null;
+    }
     function previewDetail(active) {
+        if (!state.heroEnabled) return;
         var target = active.card || {};
         var id = active.id || target.id;
         if (!state.fullRoot || state.preview || target.adult || target.blocked) return;

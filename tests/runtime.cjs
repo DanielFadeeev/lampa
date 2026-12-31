@@ -264,10 +264,35 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.equal(disabled.hero,null);assert.equal(disabled.requestedImage,null);
     assert.equal(disabled.boundCards.length,0);assert.equal(disabled.homeObserverMode,'');
     assert.equal(disabled.observedCard,null);
-    for (const name of ['homeObserver','cardObserver','activityObserver','mountObserver']) assert.equal(disabled[name],null);
+    for (const name of ['homeObserver','cardObserver']) assert.equal(disabled[name],null);
     assert.equal(t.listeners.line.length,1);
     for(const name of ['focusTimer','rowTimer','alignTimer','imageTimer','homeBootstrapTimer'])assert.equal(disabled[name],0);
     t.focus(selected);await sleep(330);assert.equal(t.requests.length,1);
+    const mainOff=t.activities.current;
+    assert.ok(disabled.mountObserver && disabled.activityObserver);
+    for(const signal of [true,false]){
+        const slide=t.activity('full','<div class="activity__body"><img class="full-start__background" src="/wide.jpg"></div>');
+        slide.classList.add('activity--load','activity--active');
+        t.activities.current={component:'full',el:slide,id:100,card:selected.card_data};
+        if(signal)t.listeners.activity[0]({type:'create'});
+        else await Promise.resolve();
+        assert.ok(slide.classList.contains('atvp-full'));
+        assert.ok(mainOff.el.classList.contains('atvp-waiting'));
+        assert.equal(slide.querySelector('.atvp-preview'),null);
+        if(signal){
+            slide.classList.remove('activity--load');await Promise.resolve();
+            assert.ok(!mainOff.el.classList.contains('atvp-waiting'));
+            const native=slide.querySelector('img');
+            assert.equal(native.getAttribute('src'),'/wide.jpg');
+            assert.ok(!native.classList.contains('atvp-pending'));
+            native.classList.add('loaded');
+        }
+        t.activities.current=mainOff;t.listeners.activity[0]({type:'archive'});
+        assert.ok(!mainOff.el.classList.contains('atvp-waiting'));
+        assert.ok(!slide.classList.contains('atvp-entering'));
+        assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
+        assert.equal(t.requests.length,1);slide.remove();
+    }
     t.w.eval(code.replaceAll('1.5.8','1.5.9'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,2);
     assert.equal(t.d.querySelector('.atvp-hero'),null);

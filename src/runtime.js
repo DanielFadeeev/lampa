@@ -179,15 +179,12 @@
         hookLampa();
         var active = activeActivity();
         var root = active && active.root;
-        // Activity events alone suffice when all banner work is disabled.
-        // Retain the navigation fallback only for hosts without a listener API.
-        if (state.heroEnabled || (active && active.component === 'full') || !window.Lampa || !Lampa.Listener || !Lampa.Listener.follow) observeActivities(root);
-        else if (state.mountObserver || state.activityObserver) {
-            if (state.mountObserver) state.mountObserver.disconnect();
-            if (state.activityObserver) state.activityObserver.disconnect();
-            state.mount = state.mountObserver = state.activityObserver = null;
-        }
+        // Navigation observation is independent of card and Hero observers.
+        observeActivities(root);
+        var fromHome = state.lastWasMain;
+        state.lastWasMain = !!active && active.component === 'main';
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
+            finishEntry();
             stopWarmup();
             releaseBridge();
             // Keep the outgoing slide hidden until Lampa destroys it.
@@ -197,7 +194,15 @@
         if (active && active.component === 'full' && root && state.fullRoot !== root) {
             root.classList.add('atvp-full');
             state.fullRoot = root;
+            if (!state.heroEnabled && fromHome && state.root && state.root.parentNode === root.parentNode &&
+                root.classList.contains('activity--load')) {
+                state.entryHome = state.root;
+                state.entryHome.classList.add('atvp-waiting');
+                root.classList.add('atvp-entering');
+            }
         }
+        if (state.entryHome && (!state.fullRoot.classList.contains('activity--load') ||
+            !document.documentElement.contains(state.entryHome) || state.heroEnabled)) finishEntry();
         if (state.preview && state.fullRoot === state.preview.parentNode &&
             !state.fullRoot.classList.contains('activity--load')) {
             retainBackdrop(state.fullRoot);
@@ -288,6 +293,7 @@
     function destroy() {
         if (state.destroyed) return;
         state.destroyed = true;
+        finishEntry();
         if (compat && compat.destroy) compat.destroy();
         stopWarmup();
         releaseBridge();

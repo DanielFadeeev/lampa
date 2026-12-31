@@ -160,14 +160,22 @@
         bridge.callback = activityEvent;
         bridge.lineCallback = state.heroEnabled ? lineEvent : null;
     }
+    function navigationChange() {
+        if (state.destroyed || document.hidden) return;
+        var active = activeActivity();
+        if (state.fullRoot || (active && active.component === 'full')) {
+            cancelRefresh();
+            refresh();
+        } else scheduleRefresh();
+    }
     function activityEvent(event) {
         if (state.destroyed || document.hidden) return;
         // These signals run after Lampa has made the destination slide active.
         // Apply before the browser paints, not after a 160ms debounce.
-        if (event && (event.type === 'start' || event.type === 'archive' || event.type === 'create' && (activeActivity() || {}).component === 'full')) {
+        if (event && (event.type === 'start' || event.type === 'archive')) {
             cancelRefresh();
             refresh();
-        } else scheduleRefresh();
+        } else navigationChange();
     }
     function lineEvent(event) {
         if (state.destroyed || document.hidden || !state.homeActive || !state.root || !event) return;
