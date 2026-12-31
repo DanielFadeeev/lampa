@@ -43,6 +43,11 @@
         if (style) style.disabled = !on;
         updateNav(on && prefs.top_nav);
     }
+    function preference(opt,value) {
+        if (value === null || value === undefined || value === '') return opt[1];
+        if (opt[2]) return opt[2].indexOf(value) < 0 ? opt[1] : value;
+        return opt[1] ? enabled(value) : value === true || value === 1 || value === '1' || value === 'true';
+    }
     function applyOption(key,value) {
         if (key === 'hero_enabled') return changeHero(value);
         if (key === 'perf_mode') { changePerf(value); appearance(prefs.theme_enabled); return; }
@@ -106,8 +111,8 @@
                 state.heroEnabled = enabled(app.Storage.get(HERO_KEY, true));
                 changePerf(app.Storage.get(PERF_KEY, 'auto'));
                 options.slice(2).forEach(function (opt) {
-                    var value = app.Storage.get('atvp_' + opt[0],opt[1]);
-                    prefs[opt[0]] = opt[2] ? value : enabled(value);
+                    var value = app.Storage.get('atvp_' + opt[0],opt[1] === false ? 'false' : opt[1]);
+                    prefs[opt[0]] = preference(opt,value);
                 });
                 state.storage = app.Storage;
                 appearance(prefs.theme_enabled);

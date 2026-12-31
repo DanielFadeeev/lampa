@@ -474,12 +474,17 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     for(const [locale,label,mode] of [['ru','Графит','standard'],['en','Graphite','light'],['uk','Графіт','auto']]){
         const g=setup(1280), dict={};
         g.storage.atvp_perf_mode=mode;
+        g.storage.atvp_top_nav='';
+        g.d.body.insertAdjacentHTML('afterbegin','<div class="head__actions"></div><div class="menu__item" data-action="main">Home</div>');
+        g.w.$=el=>({on(){},off(){},remove(){el.remove()}});
+        g.w.$.fn={on:true};
         if(mode==='auto') Object.defineProperty(g.w.navigator,'deviceMemory',{value:2});
         g.w.Lampa.Lang={add:d=>Object.assign(dict,d),translate:k=>dict[k][locale]};
         const rows=[1,2,3,4].map(n=>g.card(movie(n)));
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
         g.load();await sleep(90);g.finishImages();await sleep(700);
         const ui=g.w.__apple_tv_plus_ui;
+        assert.ok(!g.d.querySelector('.atvp-nav'));
         assert.equal(!!ui.nextImage,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
         for(const hero of [true,false]){
@@ -492,8 +497,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         }
         assert.ok(!ui.nextImage);
         g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
+        assert.ok(g.d.querySelector('.atvp-nav .selector'));
         assert.ok(ui.oled && g.d.body.matches('.atvp-large.atvp-clock-off'));
-        g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home'));
+        g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
         ui.destroy();assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();

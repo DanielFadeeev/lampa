@@ -53,5 +53,5 @@ for(const transition of ['entering','previewing']){
 assert.doesNotMatch(embedded,/\.full-start-new__body\s*\{[^}]*align-items: center/);
 console.log('PASS contracts');
 
-assert.doesNotMatch(bundle,/AppleTVPlusUI|will-change:/);
+assert.doesNotMatch(bundle,/AppleTVPlusUI|will-change:|backdrop-filter:|box-shadow:/);
 for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav'])assert.ok(runtime.includes(key));
