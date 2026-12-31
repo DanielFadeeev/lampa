@@ -62,4 +62,7 @@ for (const key of ['__apple_tv_plus_ui','__atvp_noshots_compat','atvp_hero_enabl
 assert.ok(Buffer.byteLength(bundle) < Buffer.byteLength(intermediate));
 assert.equal(compactCss('/* test */ .a .b { width: calc(10px + env(safe-area-inset-left, 0px)) !important; content: "a  b"; }'),
     '.a .b{width:calc(10px + env(safe-area-inset-left, 0px))!important;content:"a  b"}');
+assert.match(css,/body\.atvp-ui\.atvp-oled \.background.*opacity: 0 !important/);
+assert.doesNotMatch(runtime,/css\.replace/);
+assert.match(runtime,/cover.complete && cover.naturalWidth/);
 console.log('PASS contracts');

@@ -1022,3 +1022,82 @@ body.atvp-ui.atvp-large .atvp-home .items-line.items-line--type-default .card:no
     body.atvp-ui .wrap__content { padding-top: calc(2.75em + env(safe-area-inset-top, 0px)) !important; }
     body.atvp-ui .atvp-main-scroll { padding-bottom: env(safe-area-inset-bottom, 0px); }
 }
+
+/* A category can stay mounted above its parent during native navigation. */
+body.atvp-ui .activitys > .activity.activity--active {
+    background: #07080b;
+    background: var(--atvp-bg, #07080b);
+}
+body.atvp-ui .activitys > .activity:not(.activity--active):not(.atvp-waiting) {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: none !important;
+}
+
+body.atvp-ui.atvp-oled {
+    --atvp-bg: #000000;
+    --atvp-surface: #0a0a0c;
+    background: #000000 !important;
+}
+body.atvp-ui.atvp-oled .background { opacity: 0 !important; }
+body.atvp-ui.atvp-oled .activitys > .activity,
+body.atvp-ui.atvp-oled .atvp-hero,
+body.atvp-ui.atvp-oled .atvp-hero__stage,
+body.atvp-ui.atvp-oled .atvp-preview { background: #000000; }
+body.atvp-ui.atvp-oled .card__view { background: #0a0a0c; }
+body.atvp-ui.atvp-oled .head {
+    background: linear-gradient(180deg,rgba(0,0,0,0.96),rgba(0,0,0,0.77)) !important;
+}
+body.atvp-ui.atvp-oled .card__promo {
+    background: linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,0)) !important;
+}
+body.atvp-ui.atvp-oled .atvp-full .full-start-new {
+    background: linear-gradient(90deg,rgba(0,0,0,0.85) 0%,rgba(0,0,0,0.64) 49%,rgba(0,0,0,0.16) 100%);
+}
+body.atvp-ui.atvp-oled .atvp-hero__stage:after {
+    background: linear-gradient(0deg,#000000,rgba(0,0,0,0) 9%),
+                linear-gradient(90deg,#000000,rgba(0,0,0,0) 24%);
+}
+body.atvp-ui.atvp-oled .atvp-hero__cover:not([hidden]) ~ .atvp-hero__shade {
+    background: linear-gradient(180deg,rgba(0,0,0,.96),rgba(0,0,0,0) 20%),
+        linear-gradient(0deg,#000000 10%,rgba(0,0,0,0) 40%),
+        linear-gradient(90deg,#000000 0%,#000000 46%,rgba(0,0,0,.66) 54%,rgba(0,0,0,0) 72%);
+}
+body.atvp-ui.atvp-oled .atvp-home:not(.atvp-no-hero) .atvp-main-scroll {
+    background: linear-gradient(180deg,#000000 0%,#000000 24%,rgba(0,0,0,0) 96%);
+}
+body.atvp-ui.atvp-oled .atvp-hero__shade {
+    background: linear-gradient(0deg,#000000 0%,#000000 10%,rgba(0,0,0,.36) 19%,rgba(0,0,0,0) 40%),
+                linear-gradient(90deg,#000000 0%,rgba(0,0,0,.86) 34%,rgba(0,0,0,.5) 48%,rgba(0,0,0,0) 66%);
+}
+@media (min-width: 790px) {
+    body.atvp-ui.atvp-oled .atvp-preview:before,
+        body.atvp-ui.atvp-oled .atvp-full .activity__body > .layer--wheight:before {
+        background: linear-gradient(90deg,rgba(0,0,0,.94) 0%,rgba(0,0,0,.62) 38%,rgba(0,0,0,.1) 80%),linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 46%,rgba(0,0,0,.86) 78%,#000000 89%,#000000 100%);
+    }
+}
+@media (min-width: 790px) {
+    body.atvp-ui.atvp-oled .atvp-full .full-start-new__left:after {
+        background: linear-gradient(180deg,#000000,rgba(0,0,0,0) 14%),
+                linear-gradient(0deg,#000000,rgba(0,0,0,0) 45%),
+                linear-gradient(90deg,#000000,rgba(0,0,0,.72) 20%,rgba(0,0,0,0) 61%),
+                linear-gradient(270deg,#000000,rgba(0,0,0,0) 10%);
+    }
+}
+@media (max-aspect-ratio: 4/3) {
+    body.atvp-ui.atvp-oled .atvp-hero__stage:after {
+        background: linear-gradient(0deg,#000000,transparent 12%,transparent 88%,#000000);
+    }
+}
+@media (max-aspect-ratio: 4/3) {
+    body.atvp-ui.atvp-oled .atvp-hero__shade {
+        background: linear-gradient(0deg,#000000 10%,rgba(0,0,0,.3) 40%,rgba(0,0,0,.12)),
+                linear-gradient(90deg,rgba(0,0,0,.88),rgba(0,0,0,.12));
+    }
+}
+@media (max-width: 789px) {
+    body.atvp-ui.atvp-oled .atvp-preview:before {
+        background: linear-gradient(0deg,#000000 10%,rgba(0,0,0,0) 65%),linear-gradient(90deg,#000000 0%,rgba(0,0,0,.76) 40%,rgba(0,0,0,.05) 80%);
+    }
+}

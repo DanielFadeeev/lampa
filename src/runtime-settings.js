@@ -19,7 +19,13 @@
             if (!source) return;
             var button = make('div','head__action selector atvp-nav-item');
             button.textContent = (source.querySelector('.menu__text') || source).textContent.trim();
-            jq(button).on('hover:enter',function () { jq(selector).first().trigger('hover:enter'); });
+            var last = 0;
+            jq(button).on('hover:enter click',function () {
+                var now = Date.now();
+                if (now - last < 300) return;
+                last = now;
+                jq(selector).first().trigger('hover:enter');
+            });
             nav.appendChild(button);
         });
         if (nav.firstChild) {
@@ -35,11 +41,7 @@
         body.classList.toggle('atvp-compact',on && prefs.poster_size === 'compact');
         body.classList.toggle('atvp-large',on && prefs.poster_size === 'large');
         var style = document.getElementById(STYLE_ID);
-        var oled = prefs.palette === 'oled';
-        if (style && state.oled !== oled) {
-            style.textContent = oled ? css.replace(/#07080b/g,'#000000').replace(/rgba\(7,8,11,/g,'rgba(0,0,0,') : css;
-            state.oled = oled;
-        }
+        body.classList.toggle('atvp-oled',on && prefs.palette === 'oled');
         if (style) style.disabled = !on;
         updateNav(on && prefs.top_nav);
     }
@@ -49,9 +51,15 @@
         return opt[1] ? enabled(value) : value === true || value === 1 || value === '1' || value === 'true';
     }
     function applyOption(key,value) {
-        if (key === 'hero_enabled') return changeHero(value);
+        if (key === 'hero_enabled') {
+            if (!prefs.theme_enabled) state.heroEnabled = enabled(value);
+            else changeHero(value);
+            return;
+        }
         if (key === 'perf_mode') { changePerf(value); appearance(prefs.theme_enabled); return; }
-        prefs[key] = key === 'palette' || key === 'poster_size' ? value : enabled(value);
+        var opt = options.filter(function (item) { return item[0] === key; })[0];
+        if (!opt) return;
+        prefs[key] = preference(opt,value);
         if (key === 'theme_enabled') {
             if (!prefs.theme_enabled) pauseTheme();
             else { appearance(true); refresh(); }
@@ -147,7 +155,13 @@
                 var a = labels[key];
                 dict['atvp_' + key] = { ru: a[0], en: a[1], uk: a[2] };
             });
-            try { if (lang && lang.add) lang.add(dict); } catch (ignore) {}
+            var templates = false;
+            try {
+                if (lang && lang.add) {
+                    lang.add(dict);
+                    templates = true;
+                }
+            } catch (ignore) {}
             var tr = function (key) {
                 var id = 'atvp_' + key;
                 try {
@@ -156,9 +170,12 @@
                 } catch (ignore) {}
                 return labels[key][0];
             };
+            var label = function (key) {
+                return templates ? '#{atvp_' + key + '}' : tr(key);
+            };
             if (api.addComponent) {
                 try {
-                    api.addComponent({component:'atvp_horizon',name:tr('horizon'),icon:'<svg viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 21h26M7 17a9 9 0 0 1 18 0"/></svg>'});
+                    api.addComponent({component:'atvp_horizon',name:label('horizon'),icon:'<svg viewBox="0 0 32 32"><path fill="none" stroke="currentColor" stroke-width="3" d="M3 21h26M7 17a9 9 0 0 1 18 0"/></svg>'});
                     bridge.component = 'atvp_horizon';
                 } catch (ignore) {}
             }
@@ -166,13 +183,13 @@
                 var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
                 if (opt[2]) {
                     param.values = {};
-                    opt[2].forEach(function (v) { param.values[v] = tr(v); });
+                    opt[2].forEach(function (v) { param.values[v] = label(v); });
                 }
-                var item = {component:bridge.component,param:param,field:{name:tr(key)},onChange:function (v) {
+                var item = {component:bridge.component,param:param,field:{name:label(key)},onChange:function (v) {
                     if (bridge.apply) bridge.apply(key,v);
                 }};
-                if (key === 'hero_enabled') item.field.description = tr('summary');
-                if (key === 'perf_mode') item.field.description = tr('device');
+                if (key === 'hero_enabled') item.field.description = label('summary');
+                if (key === 'perf_mode') item.field.description = label('device');
                 try { api.addParam(item); bridge.fields.push(item); } catch (ignore) {}
             });
             window.__atvp_settings = bridge;

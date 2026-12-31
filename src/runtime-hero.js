@@ -275,6 +275,7 @@
         cover.onerror = function () { hideCover(cover); };
         cover.hidden = false;
         cover.src = src;
+        if (cover.complete && cover.naturalWidth && cover.onload) cover.onload();
     }
     function posterReady(event) {
         if (state.imageSettled && !state.imageURL && state.currentCard && event.target === state.currentCard.querySelector('.card__img')) showCover(state.currentCard);

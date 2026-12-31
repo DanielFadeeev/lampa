@@ -141,6 +141,12 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     lateCover();
     assert.equal(cover.hidden,true);
     assert.ok(!cover.hasAttribute('src')&&!cover.onload&&!cover.onerror&&!cover.classList.contains('atvp-image-visible'));
+    Object.defineProperties(cover,{complete:{value:true,configurable:true},naturalWidth:{value:300,configurable:true}});
+    broken.card_data.backdrop_path='';
+    t.focus(broken);await sleep(80);
+    assert.ok(cover.classList.contains('atvp-image-visible'),'cached fallback without load event');
+    delete cover.complete;delete cover.naturalWidth;
+    t.focus(portrait);await sleep(65);
     // 5. main -> full -> back; fullRoot class handling
     const full = t.activity('full', '<div class="activity__body"></div>');
     full.classList.add('activity--load');
@@ -175,8 +181,14 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     assert.ok(!nativeBg.classList.contains('atvp-pending'));
     await sleep(360);
     assert.equal(full.querySelector('.atvp-bridge'),null);
+    cards[0].style.visibility='hidden';
+    t.w.Lampa.Layer={visible:line=>{
+        if(line.contains(cards[0]))cards[0].style.visibility='visible';
+    }};
     t.activities.current = { component: 'main', el: home.el };
     t.w.__apple_tv_plus_ui.refresh(); await sleep(80);
+    assert.equal(cards[0].style.visibility,'visible','recheck cached posters on Back');
+    delete t.w.Lampa.Layer;
     assert.equal(warm[1].onload,null);assert.equal(warm[2].onerror,null);assert.equal(warm[1].src,'');assert.equal(warm.length,3);
     assert.ok(full.classList.contains('atvp-full'), 'outgoing detail keeps geometry through native fade');
     assert.equal(t.d.querySelectorAll('.atvp-hero').length, 1);
@@ -479,6 +491,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.$=el=>({on(){},off(){},remove(){el.remove()}});
         g.w.$.fn={on:true};
         if(mode==='auto') Object.defineProperty(g.w.navigator,'deviceMemory',{value:2});
+        let section;
+        g.w.Lampa.SettingsApi.addComponent=value=>{section=value};
         g.w.Lampa.Lang={add:d=>Object.assign(dict,d),translate:k=>dict[k][locale]};
         const rows=[1,2,3,4].map(n=>g.card(movie(n)));
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
@@ -486,7 +500,14 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const ui=g.w.__apple_tv_plus_ui;
         assert.ok(!g.d.querySelector('.atvp-nav'));
         assert.equal(!!ui.nextImage,mode==='standard');
-        assert.equal(g.fields[3].param.values.graphite,label);
+        assert.equal(section.name,'#{atvp_horizon}');
+        assert.equal(g.fields[0].field.name,'#{atvp_hero_enabled}');
+        assert.equal(g.fields[0].field.description,'#{atvp_summary}');
+        const template=g.fields[3].param.values.graphite;
+        assert.equal(template,'#{atvp_graphite}');
+        const render=lang=>template.replace(/#\{([^}]+)\}/g,(_,key)=>dict[key][lang]);
+        assert.equal(render(locale),label);
+        assert.deepEqual(['ru','en','uk'].map(render),['Графит','Graphite','Графіт']);
         for(const hero of [true,false]){
             g.fields[0].onChange(hero);
             for(const c of rows){
@@ -498,11 +519,29 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.ok(!ui.nextImage);
         g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
         assert.ok(g.d.querySelector('.atvp-nav .selector'));
-        assert.ok(ui.oled && g.d.body.matches('.atvp-large.atvp-clock-off'));
+        assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));
         g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
         ui.destroy();assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();
+    }
+    {
+        const g=setup(1280);
+        g.storage.atvp_theme_enabled=false;
+        g.storage.atvp_palette='oled';
+        g.load();
+        assert.ok(!g.d.querySelector('.atvp-ui,.atvp-oled'));
+        await sleep(60);
+        assert.equal(g.fields[3].param.values.graphite,'Графит');
+        const ui=g.w.__apple_tv_plus_ui, count=ui.stats.refreshes;
+        g.fields[0].onChange(false);
+        assert.equal(ui.heroEnabled,false);
+        assert.equal(ui.stats.refreshes,count);
+        g.fields[2].onChange(true);
+        assert.ok(g.d.body.matches('.atvp-ui.atvp-oled'));
+        g.fields[3].onChange('invalid');g.fields[4].onChange('invalid');
+        assert.ok(!g.d.querySelector('.atvp-oled,.atvp-large,.atvp-compact'));
+        ui.destroy();g.dom.window.close();
     }
     console.log('PASS profiles, LRU, cleanup, runtime behaviour');
     process.exit(0);

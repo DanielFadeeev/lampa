@@ -37,6 +37,7 @@
         resumeURL: '', imageURL: '', loadedImageURL: '', imageSlot: 0, requestedImage: null,
         imageRequestID: 0, failedImageURL: '', imageRetryAfter: 0, imageSettled: false,
         refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
+        coverID: null, nextTimer: 0, nextImage: null, nav: null,
         coverTimer: 0, pendingTimer: 0, warmImages: [], alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
         homeObserverRoot: null, homeObserverMode: '', rowBodies: nodeSet(), rowCount: 0,
@@ -183,6 +184,17 @@
         // Navigation observation is independent of card and Hero observers.
         observeActivities(root);
         var fromHome = state.lastWasMain;
+        // Cached row cards may still have inline visibility:hidden from the
+        // native offscreen pass. Recheck only affected rows on reactivation.
+        if (active && root && active.component === 'main' && !fromHome && state.root === root &&
+            window.Lampa && Lampa.Layer && typeof Lampa.Layer.visible === 'function') {
+            var rows = root.querySelectorAll('.items-line');
+            for (var r = 0; r < rows.length; r++) {
+                if (rows[r].querySelector('.card[style*="visibility: hidden"], .card[style*="visibility:hidden"]')) {
+                    try { Lampa.Layer.visible(rows[r]); } catch (ignore) {}
+                }
+            }
+        }
         state.lastWasMain = !!active && active.component === 'main';
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             finishEntry();
@@ -341,7 +353,7 @@
         var img = event.target;
         if (!prefs.theme_enabled || !img || img.tagName !== 'IMG' || !img.animate || !img.classList.contains('card__img') ||
             !img.naturalWidth || /img_(load|broken)\.svg/.test(img.src) || document.hidden) return;
-        var card = img.parentNode && img.parentNode.parentNode;
+        var card = closest(img, '.card');
         if (!card || !card.card_data || !card.classList.contains('card--loaded') ||
             document.body.classList.contains('no--animation') ||
             (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -359,7 +371,8 @@
             (document.head || document.documentElement).appendChild(style);
         }
         style.textContent = css;
-        document.body.classList.add('atvp-ui');
+        registerSettings();
+        appearance(prefs.theme_enabled);
         document.addEventListener('load', loadedPoster, true);
         document.addEventListener('visibilitychange', visibilityChange);
         scheduleRefresh();

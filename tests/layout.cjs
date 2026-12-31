@@ -23,7 +23,7 @@ async function checkSeam(page,y,width) {
     .head__logo-cap{position:absolute;top:-.32em;left:-.12em;width:2.25em;height:.9em}
     .card{height:10em}.full-start__button{display:flex;padding:.35em 1em}
    </style><div class="head"><div class="head__body"><div class="head__logo-icon"><img alt="Lampa" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='logo-icon' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16'/%3E%3C/svg%3E"></div><div class="head__title">Главная - CUB</div></div></div><div class="wrap__content"><div class="activitys">
-    <div class="activity"><div class="activity__body"><div><div class="scroll"><div class="scroll__content">
+    <div class="activity activity--active"><div class="activity__body"><div><div class="scroll"><div class="scroll__content">
     <div class="scroll__body"><div class="items-line items-line--type-default"><div class="items-line__title">Выбор недели</div>
     <div class="scroll__body"><div class="card focus"></div></div></div></div></div></div></div></div></div>
     </div></div>`);
@@ -174,7 +174,24 @@ async function checkSeam(page,y,width) {
     }
     copy.remove();
     set('palette','oled');set('head_clock',false);set('top_nav',true);
+    const category=document.createElement('div'),home=document.querySelector('.atvp-home');
+    category.className='activity activity--active';
+    home.parentNode.appendChild(category);
+    home.classList.remove('activity--active');
+    if(getComputedStyle(category).backgroundColor!=='rgb(0, 0, 0)'||getComputedStyle(home).visibility!=='hidden')throw Error('OLED category');
+    category.appendChild(line.cloneNode(true));
+    const checkPoster=root=>{
+     const img=root.querySelector('.card__img');
+     for(let n=img;n&&n!==document.body;n=n.parentNode){
+      const style=getComputedStyle(n);
+      if(style.visibility==='hidden'||style.display==='none'||Number(style.opacity)===0)throw Error('Hidden poster '+n.className);
+     }
+    };
+    checkPoster(category);
+    category.remove();home.classList.add('activity--active');
+    checkPoster(home);
     set('theme_enabled',false);
+    if(document.body.classList.contains('atvp-oled'))throw Error('OLED cleanup');
     if(document.querySelector('.atvp-ui,.atvp-nav,.atvp-home'))throw Error('theme off');
     set('theme_enabled',true);set('palette','graphite');set('head_clock',true);set('top_nav',false);
     window.field.onChange(true);
