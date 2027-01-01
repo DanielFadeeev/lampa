@@ -6,13 +6,38 @@
         var value = Lampa.Storage.get(key ? 'atvp_' + id + '_key' : 'atvp_rating_' + id, key ? '' : 'true');
         return key ? (typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '') : enabled(value);
     }
+    function cleanRatingKey(value) {
+        value = value.trim();
+        if (!value) return '';
+        var match = /[?&]apikey=([^&#]*)/i.exec(value.split('#')[0]);
+        if (match) {
+            try { value = decodeURIComponent(match[1]).trim(); }
+            catch (ignore) { return null; }
+        }
+        // A malformed link must not replace a working key.
+        return value && !/[\s:/?&#]/.test(value) ? value : null;
+    }
     function ratingMenu(tr, selected) {
         if (state.destroyed || !Lampa.Select || !Lampa.Input || !Lampa.Controller || !Lampa.Storage) return;
         var controller = Lampa.Controller.enabled().name;
+        var omdb = !!ratingOption('omdb'), mdb = !!ratingOption('mdblist');
+        function subtitle(id) {
+            if (id === 'omdb' || id === 'mdblist') {
+                var first = id === 'omdb';
+                var sources = first ? 'RT, Metacritic' : 'RT, MC, Letterboxd, Trakt';
+                var url = first ? 'omdbapi.com/apikey.aspx' : 'mdblist.com/preferences';
+                return (first ? omdb : mdb) ? tr('configured') + ' · ' + sources :
+                    tr('unset') + ' · ' + url + ' (' + sources + ')';
+            }
+            var status = tr(ratingOption(id) ? 'yes' : 'no');
+            if (!mdb && !omdb && (id === 'rt' || id === 'mc')) return status + ' · ' + tr('needsEither');
+            if (!mdb && (id === 'letterboxd' || id === 'trakt')) return status + ' · ' + tr('needsMDB');
+            return status;
+        }
         var items = Object.keys(ratingNames).concat(['omdb','mdblist']).map(function (id) {
             var key = !ratingNames[id];
             var title = key ? (id === 'omdb' ? 'OMDB' : 'MDBList') + ' API Key' : (id === 'mean' || id === 'kp') ? tr(id) : ratingNames[id];
-            return {id:id, title:title, selected:id === selected, subtitle:tr(key ? (ratingOption(id) ? 'configured' : 'unset') : (ratingOption(id) ? 'yes' : 'no'))};
+            return {id:id, title:title, selected:id === selected, subtitle:subtitle(id)};
         });
         function back() { Lampa.Controller.toggle(controller); }
         Lampa.Select.show({
@@ -26,7 +51,9 @@
                     if (state.destroyed) return;
                     if (ratingNames[id]) Lampa.Storage.set('atvp_rating_' + id, value);
                     else if (typeof value === 'string' && (id === 'omdb' || id === 'mdblist')) {
-                        Lampa.Storage.set('atvp_' + id + '_key', value.trim());
+                        var token = cleanRatingKey(value);
+                        if (token === null) return ratingMenu(tr, id);
+                        Lampa.Storage.set('atvp_' + id + '_key', token);
                         ratingCache = [];
                         clearRatings();
                         refresh();

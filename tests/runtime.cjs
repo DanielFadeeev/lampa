@@ -112,6 +112,13 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.Lampa.Select={show:m=>menu=m};
         g.fields.find(f=>f.param.name==='atvp_ratings_config').onChange();
         assert.equal(menu.items.length,11);
+        const item=id=>menu.items.find(i=>i.id===id);
+        if(!keys){
+            assert.equal(item('omdb').subtitle,'Не задан · omdbapi.com/apikey.aspx (RT, Metacritic)');
+            assert.equal(item('mdblist').subtitle,'Не задан · mdblist.com/preferences (RT, MC, Letterboxd, Trakt)');
+            for(const id of ['rt','mc'])assert.equal(item(id).subtitle,'Вкл. · нужен OMDB или MDBList');
+            for(const id of ['letterboxd','trakt'])assert.equal(item(id).subtitle,'Вкл. · нужен MDBList');
+        }
         const kp=menu.items.find(i=>i.id==='kp');
         assert.equal(kp.title,'Кинопоиск (KP)');
         menu.onSelect(kp);
@@ -122,6 +129,24 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         menu.onSelect(menu.items[0]);assert.ok(!el.querySelector('.atvp-rating-mean'));
         menu.onSelect(menu.items.find(i=>i.id==='omdb'));assert.equal(g.storage.atvp_omdb_key,'edited-key');
         assert.ok(!JSON.stringify(menu.items).includes('edited-key'));
+        assert.equal(item('omdb').subtitle,'Задан · RT, Metacritic');
+        assert.equal(item('rt').subtitle,'Вкл.');
+        if(!keys)assert.equal(item('trakt').subtitle,'Вкл. · нужен MDBList');
+        const paste=(id,url)=>{
+            g.w.Lampa.Input.edit=(_,save)=>save(url);
+            menu.onSelect(item(id));
+        };
+        paste('omdb',' http://www.omdbapi.com/?i=tt123&apikey=abc%2D123&plot=full ');
+        paste('mdblist','https://api.mdblist.com/?APIKEY=sample456#info');
+        assert.equal(g.storage.atvp_omdb_key,'abc-123');
+        assert.equal(g.storage.atvp_mdblist_key,'sample456');
+        assert.equal(item('mdblist').subtitle,'Задан · RT, MC, Letterboxd, Trakt');
+        assert.equal(item('trakt').subtitle,'Вкл.');
+        assert.doesNotMatch(JSON.stringify(menu.items),/abc-123|sample456/);
+        paste('omdb','https://www.omdbapi.com/?apikey=%zz');
+        assert.equal(g.storage.atvp_omdb_key,'abc-123');
+        paste('omdb','  ');
+        assert.equal(g.storage.atvp_omdb_key,'');
         toggle(false);assert.equal(el.innerHTML,original);
         toggle(true);
         g.w.__apple_tv_plus_ui.destroy();
@@ -391,7 +416,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.3','1.6.4'));await sleep(100);
+    t.w.eval(code.replaceAll('1.6.4','1.6.5'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

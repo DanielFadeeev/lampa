@@ -157,6 +157,8 @@
                 ratings_config: ['Источники и ключи рейтингов','Rating sources and keys','Джерела та ключі рейтингів'],
                 kp: ['Кинопоиск (KP)','Kinopoisk (KP)','Кінопошук (KP)'],
                 mean: ['Средний балл (~)','Average (~)','Середній бал (~)'],
+                needsEither: ['нужен OMDB или MDBList','requires OMDB or MDBList','потрібен OMDB або MDBList'],
+                needsMDB: ['нужен MDBList','requires MDBList','потрібен MDBList'],
                 configured: ['Задан','Set','Задано'], unset: ['Не задан','Not set','Не задано'],
                 yes: ['Вкл.','On','Увімк.'], no: ['Выкл.','Off','Вимк.'],
                 hide_shots: ['Скрыть Shots','Hide Shots','Приховати Shots'],
