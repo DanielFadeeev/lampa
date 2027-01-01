@@ -24,8 +24,47 @@
             }));
         } catch (ignore) { return false; }
     };
+    function isShots(item) {
+        if (!item || item.name === 'atvp_hide_shots' ||
+            /^\s*(?:hide|скрыть|приховати)\s+shots\s*$/i.test(item.title || item.name)) return false;
+        if (item.component === 'shots' || item.action === 'shots' || /^\s*shots\s*$/i.test(item.title)) return true;
+        var button = item.button;
+        var node = button && (button.nodeType ? button : button[0]);
+        return [item['class'], item.name, item.template, node && node.outerHTML].some(function (value) {
+            return typeof value === 'string' && /(^|[^a-z0-9])shots([^a-z0-9]|$)/i.test(value);
+        });
+    }
+    var selectHook;
+    function updateSelect(hide) {
+        var api = hide && window.Lampa && window.Lampa.Select;
+        if (selectHook) {
+            if (selectHook.api === api) return;
+            if (selectHook.api.show === selectHook.show) selectHook.api.show = selectHook.original;
+            selectHook = null;
+        }
+        if (!api || typeof api.show !== 'function') return;
+        var original = api.show;
+        function show(params) {
+            if (selectHook && selectHook.show === show && params && Array.isArray(params.items) &&
+                document.body && document.body.classList.contains('atvp-hide-shots') && !state.hasNoShots()) {
+                var items = params.items.filter(function (item) { return !isShots(item); });
+                if (items.length !== params.items.length) {
+                    var copy = {};
+                    Object.keys(params).forEach(function (key) { copy[key] = params[key]; });
+                    copy.items = items;
+                    var args = Array.prototype.slice.call(arguments);
+                    args[0] = copy;
+                    return original.apply(this, args);
+                }
+            }
+            return original.apply(this, arguments);
+        }
+        selectHook = {api:api, original:original, show:show};
+        api.show = show;
+    }
     // Older Shots builds only identify the record control by its SVG.
     state.markControl = function (hide) {
+        updateSelect(hide);
         if (hide && state.control && document.body.contains(state.control)) return;
         if (state.control) state.control.classList.remove('atvp-shots-control');
         state.control = null;

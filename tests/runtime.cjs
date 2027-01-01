@@ -646,10 +646,27 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const hidden=()=>g.d.body.classList.contains('atvp-hide-shots');
         assert.equal(shots.param.default,false);
         assert.ok(!hidden());
+        const originalShow=function(params,extra){assert.equal(this,g.w.Lampa.Select);assert.equal(extra,42);return params;};
+        const select=g.w.Lampa.Select={show:originalShow};
+        const source=Object.freeze({title:'Источник',onSelect:()=>{},items:Object.freeze([
+            {title:'Торренты'},{title:'Shots',subtitle:'Смотреть нарезки'},{title:'Трейлеры'},{title:'Добавить источник'}
+        ])});
         shots.onChange(true);assert.ok(hidden());
+        const filtered=select.show(source,42);
+        assert.notEqual(filtered,source);
+        assert.equal(filtered.onSelect,source.onSelect);
+        assert.deepEqual(filtered.items,[source.items[0],source.items[2],source.items[3]]);
+        const button=g.d.createElement('button');button.className='shots-view-button';
+        const settings={title:'Скрыть Shots',name:'atvp_hide_shots'};
+        assert.deepEqual(select.show({items:[settings,{button:[button]},{component:'shots'},{action:'shots'},
+            {class:'view--shots'},{name:'shots_view'},{template:'shots-player'},{title:' SHOTS '}]},42).items,[settings]);
+        assert.equal(select.show(filtered,42),filtered);
         shots.onChange(false);assert.ok(!hidden());
+        assert.equal(select.show,originalShow);
+        assert.equal(select.show(source,42),source);
         g.w.Lampa.Plugins={get:()=>[{url:'https://example.org/noshots.js?v=1',status:1}]};
         shots.onChange(true);assert.ok(!hidden());
+        assert.equal(select.show(source,42),source);
         g.w.Lampa.Plugins.get=()=>[{url:'noshots.js',status:0}];
         shots.onChange(true);assert.ok(hidden());
         assert.equal(new Set(g.fields.map(f=>f.param.name)).size,10);
@@ -687,7 +704,12 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));
         g.fields[2].onChange(false);assert.ok(!hidden());assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
-        assert.ok(hidden());ui.destroy();assert.ok(!hidden());assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
+        assert.ok(hidden());
+        assert.equal(select.show(source,42).items.length,3);
+        ui.destroy();
+        assert.equal(select.show,originalShow);
+        assert.equal(select.show(source,42),source);
+        assert.ok(!hidden());assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();
     }
     {
