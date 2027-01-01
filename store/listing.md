@@ -1,6 +1,6 @@
 # Горизонт (Horizon)
 
-Тема для Lampa · Версия **1.6.4** · Автор **DanielFadeeev** · Лицензия [MIT](https://github.com/DanielFadeeev/lampa/blob/main/LICENSE)
+Тема для Lampa · Версия **1.6.5** · Автор **DanielFadeeev** · Лицензия [MIT](https://github.com/DanielFadeeev/lampa/blob/main/LICENSE)
 
 Выбирайте фильм прямо в ленте. Наведите фокус на постер, чтобы увидеть в верхнем баннере кадр, рейтинг и короткое описание. Если хотите видеть больше рядов, отключите баннер.
 

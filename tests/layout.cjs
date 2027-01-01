@@ -249,11 +249,28 @@ async function checkSeam(page,y,width) {
     const q=box('.card__quality'),v=box('.card__vote'),poster=box('.card__view');
     const row=document.createElement('div');
     row.className='torrent-item';
-    row.innerHTML='<div class="torrent-item__details"><div class="torrent-item__size">72.34 GB</div></div>';
+    const trackers=Array.from({length:7},(_,i)=>'tracker-'+i+'.long-example-domain.org').join(', ');
+    const fields={date:'01.01.2027',tracker:trackers,bitrate:'Битрейт: 42 Мбит/с',seeds:'Сиды: 1234',grabs:'Личи: 345',size:'72.34 GB'};
+    row.style.width='90vw';
+    row.style.fontSize='16px';
+    row.innerHTML='<div class="torrent-item__details">'+Object.entries(fields).map(([key,value])=>
+      '<div class="torrent-item__'+key+'">'+value+'</div>').join('')+'</div>';
     document.body.appendChild(row);
-    const size=getComputedStyle(row.firstChild.firstChild);
+    const details=row.firstChild,tracker=details.children[1];
+    details.lastChild.style.padding='.3em .5em';
+    const size=getComputedStyle(details.lastChild);
     const normal=size.color!==size.backgroundColor;
     row.classList.add('focus');
+    if(details.scrollWidth>details.clientWidth+1)throw Error('Torrent overflow '+innerWidth);
+    if(innerWidth===1280||innerWidth===1920){
+     const centers=Array.from(details.children,el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;});
+     if(Math.max(...centers)-Math.min(...centers)>1 || tracker.clientWidth===0 ||
+        tracker.scrollWidth<=tracker.clientWidth || getComputedStyle(tracker).textOverflow!=='ellipsis')
+       throw Error('Torrent alignment '+innerWidth+' '+centers);
+    }else if(innerWidth<=789 && (tracker.scrollWidth>tracker.clientWidth+1 ||
+       tracker.scrollHeight>tracker.clientHeight+1 || getComputedStyle(tracker).whiteSpace!=='normal')){
+     throw Error('Clipped mobile trackers '+innerWidth);
+    }
     return [normal,size.color==='rgb(17, 19, 24)',size.backgroundColor==='rgb(245, 245, 247)',
      q.right<=box('.card__type').left&&q.bottom<=box('.card__icons').top&&q.left>=poster.left&&q.left<poster.left+poster.width*.15&&q.top>=poster.top&&q.top<poster.top+poster.height*.15&&q.right<=poster.right&&q.bottom<=v.top,
      getComputedStyle(card.querySelector('.card__quality')).backgroundColor!=='rgb(255, 226, 22)',

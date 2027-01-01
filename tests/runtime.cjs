@@ -416,7 +416,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.4','1.6.5'));await sleep(100);
+    t.w.eval(code.replaceAll('1.6.5','1.6.6'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
