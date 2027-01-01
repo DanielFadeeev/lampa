@@ -1,4 +1,4 @@
-    var ratingNames = {mean:'~', tmdb:'TMDB', imdb:'IMDb', rt:'Rotten Tomatoes', mc:'Metacritic', cub:'CUB', letterboxd:'Letterboxd', trakt:'Trakt'};
+    var ratingNames = {mean:'~', tmdb:'TMDB', imdb:'IMDb', kp:'KP', rt:'Rotten Tomatoes', mc:'Metacritic', cub:'CUB', letterboxd:'Letterboxd', trakt:'Trakt'};
     var ratingCache = [], ratingView = null;
 
     function ratingOption(id) {
@@ -11,7 +11,7 @@
         var controller = Lampa.Controller.enabled().name;
         var items = Object.keys(ratingNames).concat(['omdb','mdblist']).map(function (id) {
             var key = !ratingNames[id];
-            var title = key ? (id === 'omdb' ? 'OMDB' : 'MDBList') + ' API Key' : id === 'mean' ? tr('mean') : ratingNames[id];
+            var title = key ? (id === 'omdb' ? 'OMDB' : 'MDBList') + ' API Key' : (id === 'mean' || id === 'kp') ? tr(id) : ratingNames[id];
             return {id:id, title:title, selected:id === selected, subtitle:tr(key ? (ratingOption(id) ? 'configured' : 'unset') : (ratingOption(id) ? 'yes' : 'no'))};
         });
         function back() { Lampa.Controller.toggle(controller); }
@@ -63,6 +63,7 @@
             return score(value,10) || score(node && node.textContent,10);
         }
         var native = {tmdb:nativeRating('tmdb',data.vote_average), imdb:nativeRating('imdb',data.imdb_rating),
+            kp:nativeRating('kp',data.kp_rating || data.kinopoisk_rating || data.rating_kp),
             cub:nativeRating('cub',data.cub_rating || data.rating_cub)};
         var rows = [];
         Object.keys(ratingNames).forEach(function (id) {

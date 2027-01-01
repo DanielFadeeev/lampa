@@ -75,7 +75,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
 (async () => {
     for (const keys of [false,true]) {
         const g=setup(1280), calls=[];
-        const el=g.activity('full','<div class="full-start-new__rate-line"><div class="rate--imdb"><div>8.5</div></div></div>');
+        const el=g.activity('full','<div class="full-start-new__rate-line"><div class="rate--imdb"><div>8.5</div></div><div class="full-start__rate rate--kp"><div>8.7</div><div>KP</div></div></div>');
         el.classList.add('activity--active');
         g.activities.current={el,id:21,component:'full',card:movie(21,{imdb_id:'tt0123456'})};
         if(keys)Object.assign(g.storage,{atvp_omdb_key:'test-one',atvp_mdblist_key:'test-two'});
@@ -90,15 +90,16 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.lampa_omdb_plugin_loaded=false;
         toggle(true);
         const average=()=>el.querySelector('.atvp-rating-mean').textContent;
-        assert.equal(average(),'~ 8.0');
+        assert.equal(average(),'~ 8.2');
+        assert.equal(el.querySelector('.atvp-rating-kp').textContent,'KP 8.7');
         assert.equal(calls.length,keys?2:0);
         if(keys){
             assert.ok(calls[0].url.startsWith('https://www.omdbapi.com/'));
             assert.ok(calls[1].url.startsWith('https://api.mdblist.com/'));
             calls[0].ok({imdbRating:'8.0',Metascore:'75',Ratings:[{Source:'Rotten Tomatoes',Value:'90%'}]});
             calls[1].ok({ratings:[{source:'letterboxd',value:4},{source:'trakt',score:80}]});
-            assert.equal(average(),'~ 8.0');
-            assert.equal(el.querySelectorAll('.atvp-rating-pill').length,7);
+            assert.equal(average(),'~ 8.1');
+            assert.equal(el.querySelectorAll('.atvp-rating-pill').length,8);
         }
         el.insertAdjacentHTML('beforeend','<div class="omdb-mdb-yarik-rate"></div>');
         await sleep(10);
@@ -110,10 +111,16 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.Lampa.Input={edit:(options,save)=>save('edited-key')};
         g.w.Lampa.Select={show:m=>menu=m};
         g.fields.find(f=>f.param.name==='atvp_ratings_config').onChange();
-        assert.equal(menu.items.length,10);
+        assert.equal(menu.items.length,11);
+        const kp=menu.items.find(i=>i.id==='kp');
+        assert.equal(kp.title,'Кинопоиск (KP)');
+        menu.onSelect(kp);
+        assert.equal(average(),'~ 8.0');
+        assert.ok(!el.querySelector('.atvp-rating-kp'));
+        menu.onSelect(kp);
         assert.ok(!JSON.stringify(menu.items).includes('test-one'));
         menu.onSelect(menu.items[0]);assert.ok(!el.querySelector('.atvp-rating-mean'));
-        menu.onSelect(menu.items[8]);assert.equal(g.storage.atvp_omdb_key,'edited-key');
+        menu.onSelect(menu.items.find(i=>i.id==='omdb'));assert.equal(g.storage.atvp_omdb_key,'edited-key');
         assert.ok(!JSON.stringify(menu.items).includes('edited-key'));
         toggle(false);assert.equal(el.innerHTML,original);
         toggle(true);
@@ -384,7 +391,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.2','1.6.3'));await sleep(100);
+    t.w.eval(code.replaceAll('1.6.3','1.6.4'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);

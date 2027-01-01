@@ -273,13 +273,20 @@ async function checkSeam(page,y,width) {
    await page.evaluate(()=>{
     const full=document.querySelector('.atvp-full');
     window.active.card={id:123,vote_average:7.5,imdb_rating:8.5,cub_rating:8};
+    const line=full.querySelector('.full-start-new__rate-line');
+    line.insertAdjacentHTML('beforeend','<div class="full-start__rate rate--kp"><div>8.7</div></div>');
     window.opts.atvp_ratings_enabled.onChange(true);
+    const kp=full.querySelector('.atvp-rating-kp');
+    if(!kp || kp.offsetHeight!==full.querySelector('.atvp-rating-imdb').offsetHeight ||
+       line.querySelector('.rate--kp').offsetHeight ||
+       Math.abs(kp.offsetHeight-line.querySelector('.full-start__rate').offsetHeight)>1)throw Error('KP height');
     const avg=full.querySelector('.atvp-rating-mean');
-    if(!avg || avg.textContent!=='~ 8.0' || !avg.offsetWidth)throw Error('Average');
+    if(!avg || avg.textContent!=='~ 8.2' || !avg.offsetWidth)throw Error('Average');
     for(const pill of full.querySelectorAll('.atvp-rating-pill')){
      if(pill.getBoundingClientRect().right>innerWidth+1)throw Error('Rating overflow');
     }
     window.opts.atvp_ratings_enabled.onChange(false);
+    line.querySelector('.rate--kp').remove();
     const layers=document.createElement('div');
     layers.className='activity__body';
     layers.innerHTML='<div class="layer--wheight"><div class="full-start-new"></div></div><div class="atvp-preview"></div>';
