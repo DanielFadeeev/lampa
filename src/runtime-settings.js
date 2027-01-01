@@ -1,7 +1,7 @@
     var options = [
         ['hero_enabled',true], ['perf_mode','auto',['auto','standard','light']],
         ['theme_enabled',true], ['palette','graphite',['graphite','oled']],
-        ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false]
+        ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false], ['hide_shots',false]
     ];
     var prefs = {theme_enabled:true,head_clock:true};
     function updateNav(on) {
@@ -37,6 +37,9 @@
         var body = document.body;
         body.classList.toggle('atvp-ui',on);
         body.classList.toggle('atvp-light',on && !!state.light);
+        body.classList.toggle('atvp-hide-shots', !!(on && prefs.hide_shots &&
+            !(compat && compat.hasNoShots && compat.hasNoShots())));
+        if (compat && compat.markControl) compat.markControl(body.classList.contains('atvp-hide-shots'));
         body.classList.toggle('atvp-clock-off',on && !prefs.head_clock);
         body.classList.toggle('atvp-compact',on && prefs.poster_size === 'compact');
         body.classList.toggle('atvp-large',on && prefs.poster_size === 'large');
@@ -144,6 +147,7 @@
                 palette: ['Палитра','Palette','Палітра'],
                 poster_size: ['Размер постеров','Poster size','Розмір постерів'],
                 head_clock: ['Часы в шапке','Header clock','Годинник у шапці'],
+                hide_shots: ['Скрыть Shots','Hide Shots','Приховати Shots'],
                 top_nav: ['Верхняя навигация','Top navigation','Верхня навігація'],
                 graphite: ['Графит','Graphite','Графіт'], oled: ['Чёрный OLED','OLED black','Чорний OLED'],
                 auto: ['Авто','Auto','Авто'], light: ['Лёгкий','Light','Легкий'],

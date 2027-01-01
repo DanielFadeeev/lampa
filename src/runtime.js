@@ -1,5 +1,5 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.6.0 — Android TV / low-paint edition.
+ * Горизонт (Horizon) theme for Lampa 1.6.1 — Android TV / low-paint edition.
  * No storage writes, telemetry or external dependencies. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.6.0';
+    var VERSION = '1.6.1';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -381,4 +381,4 @@
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start);
 })();
-//# sourceURL=apple_tv_plus_ui.js
+//# sourceURL=horizon_ui.js

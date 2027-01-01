@@ -315,8 +315,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.0','1.6.1'));await sleep(100);
-    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,7);
+    t.w.eval(code.replaceAll('1.6.1','1.6.2'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,8);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
@@ -346,12 +346,12 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     }
     {
         const env=setup(1920);
-        const group=[1,2,3,4,5].map(n=>env.card(movie(n)));
+        const group=[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>env.card(movie(n)));
         env.mainActivity([{title:'Neighbors',cards:group}]);
         env.load();await sleep(75);env.finishImages();
         const ui=env.w.__apple_tv_plus_ui;
         await sleep(205);
-        assert.equal(ui.nextImages.length,1);
+        assert.equal(ui.nextImages.length,2);
         const second=ui.nextImages[0];
         env.finishImages();
         assert.ok(ui.frames.some(entry=>entry.image===second));
@@ -364,27 +364,35 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         env.finishImages();await sleep(210);
         assert.equal(ui.nextImages.length,2);
         env.finishImages();
-        assert.equal(ui.frames.length,4);
+        assert.equal(ui.frames.length,6);
+        assert.equal(ui.frames[0].image,ui.refs.images[ui.imageSlot]);
         for(const n of [3,5])assert.ok(ui.frames.some(entry=>entry.url.endsWith('b'+n+'.jpg')));
+        env.focus(group[11]);await sleep(140);env.finishImages();
+        env.focus(group[9]);await sleep(140);env.finishImages();await sleep(210);
+        assert.ok(ui.movingLeft);
+        assert.deepEqual(Array.from(ui.nextImages,img=>img.src.split('/').pop()),['b9.jpg','b8.jpg','b11.jpg']);
+        env.finishImages();
+        assert.equal(ui.frames.length,6);
+        assert.equal(ui.frames[0].image,ui.refs.images[ui.imageSlot]);
         ui.destroy();env.dom.window.close();
     }
     t=setup(3840);
-    const series=[1,2,3,4,5].map(i=>t.card(movie(i)));
+    const series=[1,2,3,4,5,6,7].map(i=>t.card(movie(i)));
     // Separate rows isolate demand LRU from adjacent prefetch.
     t.mainActivity(series.map(card=>({title:'Cache',cards:[card]})));t.load();await sleep(65);
     const u=t.w.__apple_tv_plus_ui;
-    for(const n of [0,1,2,3,0,4,2]){
+    for(const n of [0,1,2,3,4,5,0,6,2]){
         t.focus(series[n]);await sleep(310);t.finishImages();
-        assert.ok(u.frames.length<=4);
+        assert.ok(u.frames.length<=6);
         assert.equal(u.refs.images[u.imageSlot],u.frames[0].image);
     }
-    assert.equal(t.requests.length,5);
+    assert.equal(t.requests.length,7);
     assert.ok(!u.frames.some(entry=>entry.url.endsWith('b2.jpg')));
     const kept=u.frames.map(entry=>entry.image);
     t.fields[1].onChange('light');
     assert.equal(u.frames.length,0);assert.ok(kept.every(image=>!image.hasAttribute('src')));
-    assert.equal(t.requests.length,5);
-    await sleep(100);assert.match(t.requests[5],/w780/);t.finishImages();
+    assert.equal(t.requests.length,7);
+    await sleep(100);assert.match(t.requests[7],/w780/);t.finishImages();
     t.focus(series[3]);await sleep(470);t.finishImages();
     assert.equal(u.refs.images.filter(image=>image.hasAttribute('src')).length,1);
     const previousHome=t.activities.current, beforeBack=t.requests.length;
@@ -532,8 +540,18 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
         g.load();await sleep(90);g.finishImages();await sleep(700);
         const ui=g.w.__apple_tv_plus_ui;
-        assert.equal(g.fields.length,7);
-        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,7);
+        assert.equal(g.fields.length,8);
+        const shots=g.fields.find(f=>f.param.name==='atvp_hide_shots');
+        const hidden=()=>g.d.body.classList.contains('atvp-hide-shots');
+        assert.equal(shots.param.default,false);
+        assert.ok(!hidden());
+        shots.onChange(true);assert.ok(hidden());
+        shots.onChange(false);assert.ok(!hidden());
+        g.w.Lampa.Plugins={get:()=>[{url:'https://example.org/noshots.js?v=1',status:1}]};
+        shots.onChange(true);assert.ok(!hidden());
+        g.w.Lampa.Plugins.get=()=>[{url:'noshots.js',status:0}];
+        shots.onChange(true);assert.ok(hidden());
+        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,8);
         assert.ok(!g.d.querySelector('.atvp-nav,.atvp-oled,.atvp-clock-off,.atvp-compact,.atvp-large'));
         assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
@@ -566,9 +584,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
         assert.ok(g.d.querySelector('.atvp-nav .selector'));
         assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));
-        g.fields[2].onChange(false);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
+        g.fields[2].onChange(false);assert.ok(!hidden());assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
-        ui.destroy();assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
+        assert.ok(hidden());ui.destroy();assert.ok(!hidden());assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();
     }
     {

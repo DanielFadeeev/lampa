@@ -190,6 +190,15 @@ async function checkSeam(page,y,width) {
      if(!(widths.compact<widths.standard&&widths.standard<widths.large))throw Error('Poster widths '+innerWidth+' '+hero+' '+JSON.stringify(widths));
     }
     const clock=document.querySelector('.head__time');
+    const shots=document.createElement('button');
+    shots.className='shots-view-button player-panel';
+    shots.innerHTML='<span data-controller="player_panel"><svg><circle fill="#FF0707"/></svg></span>';
+    document.body.appendChild(shots);
+    set('hide_shots',true);
+    if(!shots.querySelector('.atvp-shots-control') || getComputedStyle(shots).display!=='none')throw Error('Shots visible');
+    set('hide_shots',false);
+    if(shots.querySelector('.atvp-shots-control') || getComputedStyle(shots).display==='none')throw Error('Shots not restored');
+    shots.remove();
     set('head_clock',true);
     if(!clock.offsetWidth)throw Error('Clock missing');
     window.$=jq;

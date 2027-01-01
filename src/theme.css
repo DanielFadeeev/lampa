@@ -1,5 +1,5 @@
 /*
- * Apple TV-inspired presentation. Native Lampa structure, data and focus order
+ * Horizon presentation. Native Lampa structure, data and focus order
  * remain authoritative. Focus geometry stays fixed; only opacity fades remain.
  */
 
@@ -16,6 +16,16 @@ body.atvp-ui {
 }
 
 body.atvp-ui .background { opacity: .18 !important; filter: none !important; -webkit-filter: none !important; }
+
+body.atvp-ui.atvp-hide-shots .shots-view-button,
+body.atvp-ui.atvp-hide-shots .shots-player-button,
+body.atvp-ui.atvp-hide-shots .atvp-shots-control,
+body.atvp-ui.atvp-hide-shots .shots-player-segments,
+body.atvp-ui.atvp-hide-shots .shots-player-recorder,
+body.atvp-ui.atvp-hide-shots .shots-lenta,
+body.atvp-ui.atvp-hide-shots [data-action="shots"],
+body.atvp-ui.atvp-hide-shots [data-component="shots"],
+body.atvp-ui.atvp-hide-shots [data-shots] { display: none !important; }
 
 /* A stable dark navigation surface is less expensive than live background blur. */
 body.atvp-ui .head {
@@ -333,8 +343,7 @@ body.atvp-ui .atvp-full .full-start-new {
 body.atvp-ui .atvp-full .full-start-new__body { align-items: flex-start; }
 body.atvp-ui .atvp-full .full-start-new__right { min-width: 0; }
 body.atvp-ui .atvp-full .full-start-new__left { margin-right: 2.5em; }
-body.atvp-ui .full-start-new__title img,
-body.atvp-ui .atvp-hero__clearlogo {
+body.atvp-ui .full-start-new__title img {
     max-width: 100%;
     max-height: 12vh;
     object-fit: contain;

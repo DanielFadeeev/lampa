@@ -14,13 +14,42 @@
     var state = { version: 2, destroyed: false, repairs: 0, panel: null, rawRender: null, lastChecked: null, bound: false };
     window.__atvp_noshots_compat = state;
 
+    state.hasNoShots = function () {
+        if (state.repairs) return true;
+        try {
+            var plugins = window.Lampa && window.Lampa.Plugins;
+            return !!(plugins && plugins.get && plugins.get().some(function (item) {
+                return item && (typeof item === 'string' || item.status === undefined || Number(item.status) === 1) &&
+                    /(?:^|\/)noshots\.js(?:[?#]|$)/i.test(item.url || item);
+            }));
+        } catch (ignore) { return false; }
+    };
+    // Older Shots builds only identify the record control by its SVG.
+    state.markControl = function (hide) {
+        if (hide && state.control && document.body.contains(state.control)) return;
+        if (state.control) state.control.classList.remove('atvp-shots-control');
+        state.control = null;
+        if (!hide || !window.document) return;
+        var buttons = document.querySelectorAll('.player-panel [data-controller="player_panel"]');
+        for (var i = 0; i < buttons.length; i++) {
+            if (buttons[i].querySelector('svg circle[fill="#FF0707"], svg circle[fill="#ff0707"]')) {
+                state.control = buttons[i];
+                state.control.classList.add('atvp-shots-control');
+                break;
+            }
+        }
+    };
     function validPanel(panel) {
         return panel && typeof panel.find === 'function' && panel[0] &&
             panel[0].nodeType === 1 && panel[0].classList && panel[0].classList.contains('player-panel');
     }
     function getter() { return state.panel; }
-    function check() {
+    function check(event) {
         if (state.destroyed) return;
+        if ((!event || /^(start|ready|open|launch|create|play)$/.test(event.type)) &&
+            window.document && document.body && document.body.classList.contains('atvp-hide-shots')) {
+            state.markControl(true);
+        }
         var lampa = window.Lampa;
         var api = lampa && lampa.PlayerPanel;
         if (!api || typeof api.render !== 'function' || api.render === getter) return;
@@ -57,6 +86,8 @@
             state.initPatched = true;
         }
         state.repairs++;
+        state.markControl(false);
+        if (window.document && window.document.body) document.body.classList.remove('atvp-hide-shots');
         if (window.console && console.info) console.info('Horizon: repaired No Shots recursive render timer');
     }
     function bind() {
@@ -72,6 +103,7 @@
     state.destroy = function () {
         if (state.destroyed) return;
         state.destroyed = true;
+        state.markControl(false);
         var listener = state.listener;
         var handle = state.subscription;
         if (listener && typeof listener.remove === 'function') {

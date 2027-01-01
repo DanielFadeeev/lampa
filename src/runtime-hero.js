@@ -12,7 +12,10 @@
             if (state.light || !state.heroEnabled || !state.homeActive || state.currentCard !== card ||
                 document.hidden || !state.root.contains(card)) return;
             var queued = [];
-            [card.nextElementSibling, card.previousElementSibling].forEach(function (neighbor) {
+            var forward = state.movingLeft ? 'previousElementSibling' : 'nextElementSibling';
+            var first = card[forward];
+            var behind = state.movingLeft ? card.nextElementSibling : card.previousElementSibling;
+            [first, first && first[forward], behind].forEach(function (neighbor) {
                 if (!neighbor || !neighbor.classList.contains('card')) return;
                 var url = artwork(cardData(neighbor));
                 if (!url || cachedFrame(url) || url === state.loadedImageURL || queued.indexOf(url) >= 0) return;
@@ -86,7 +89,7 @@
         }
         // A speculative load must not displace the currently displayed frame.
         state.frames.splice(prefetched ? 1 : 0, 0, { url: url, image: image });
-        if (state.frames.length > 4) releaseFrame(state.frames.pop().image);
+        if (state.frames.length > 6) releaseFrame(state.frames.pop().image);
     }
     function buffer(slot, cached) {
         var old = state.refs.images[slot];
@@ -419,6 +422,10 @@
             state.coverID = data.id;
             hideCover(state.refs.cover);
             state.imageSettled = false;
+        }
+        if (state.currentCard !== card) {
+            state.movingLeft = !!(state.currentCard && state.currentCard.parentNode === card.parentNode &&
+                (card.compareDocumentPosition(state.currentCard) & 4));
         }
         state.currentCard = card;
         observeCard(card);
