@@ -1,7 +1,8 @@
     var options = [
         ['hero_enabled',true], ['perf_mode','auto',['auto','standard','light']],
         ['theme_enabled',true], ['palette','graphite',['graphite','oled']],
-        ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false], ['hide_shots',false]
+        ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false], ['hide_shots',false],
+        ['ratings_enabled',false], ['ratings_config',false]
     ];
     var prefs = {theme_enabled:true,head_clock:true};
     function updateNav(on) {
@@ -63,6 +64,11 @@
         var opt = options.filter(function (item) { return item[0] === key; })[0];
         if (!opt) return;
         prefs[key] = preference(opt,value);
+        if (key === 'ratings_enabled') {
+            if (!prefs.ratings_enabled) { clearRatings(); ratingCache = []; }
+            else if (prefs.theme_enabled) refresh();
+            return;
+        }
         if (key === 'theme_enabled') {
             if (!prefs.theme_enabled) pauseTheme();
             else { appearance(true); refresh(); }
@@ -147,6 +153,11 @@
                 palette: ['Палитра','Palette','Палітра'],
                 poster_size: ['Размер постеров','Poster size','Розмір постерів'],
                 head_clock: ['Часы в шапке','Header clock','Годинник у шапці'],
+                ratings_enabled: ['Расширенные рейтинги','Extended ratings','Розширені рейтинги'],
+                ratings_config: ['Источники и ключи рейтингов','Rating sources and keys','Джерела та ключі рейтингів'],
+                mean: ['Средний балл (~)','Average (~)','Середній бал (~)'],
+                configured: ['Задан','Set','Задано'], unset: ['Не задан','Not set','Не задано'],
+                yes: ['Вкл.','On','Увімк.'], no: ['Выкл.','Off','Вимк.'],
                 hide_shots: ['Скрыть Shots','Hide Shots','Приховати Shots'],
                 top_nav: ['Верхняя навигация','Top navigation','Верхня навігація'],
                 graphite: ['Графит','Graphite','Графіт'], oled: ['Чёрный OLED','OLED black','Чорний OLED'],
@@ -177,12 +188,15 @@
             }
             options.forEach(function (opt) {
                 var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
+                if (key === 'ratings_config') param.type = 'button';
                 if (opt[2]) {
                     param.values = {};
                     opt[2].forEach(function (v) { param.values[v] = tr(v); });
                 }
                 var item = {component:bridge.component,param:param,field:{name:tr(key)},onChange:function (v) {
-                    if (bridge.apply) bridge.apply(key,v);
+                    if (!bridge.apply) return;
+                    if (key === 'ratings_config') bridge.menu(tr);
+                    else bridge.apply(key,v);
                 }};
                 if (key === 'hero_enabled') item.field.description = tr('summary');
                 if (key === 'perf_mode') item.field.description = tr('device');
@@ -223,13 +237,14 @@
                 bridge.listener = listener;
             } catch (ignore) {}
         }
+        bridge.menu = ratingMenu;
         bridge.apply = applyOption;
         state.settings = bridge;
     }
     function releaseSettings() {
         var bridge = state.settings;
         if (!bridge || bridge.apply !== applyOption) return;
-        bridge.apply = null;
+        bridge.menu = bridge.apply = null;
         if (bridge.listener) {
             try { bridge.listener.remove('change',bridge.translate); } catch (ignore) {}
             bridge.listener = null;
@@ -300,7 +315,7 @@
             bridge.fullDispatch = function (event) { if (bridge.fullCallback) bridge.fullCallback(event); };
             Lampa.Listener.follow('full', bridge.fullDispatch);
         }
-        bridge.fullCallback = warmDetail;
+        bridge.fullCallback = fullUpdate;
         bridge.version = 3;
         bridge.callback = activityEvent;
         bridge.lineCallback = state.heroEnabled ? lineEvent : null;

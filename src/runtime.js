@@ -1,6 +1,6 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.6.1 — Android TV / low-paint edition.
- * No storage writes, telemetry or external dependencies. No Shots compatibility
+ * Горизонт (Horizon) theme for Lampa 1.6.2 — Android TV / low-paint edition.
+ * Optional rating sources use user-provided keys. No telemetry. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
  * templates/full/start_new.js, templates/items/line.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.6.1';
+    var VERSION = '1.6.2';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -96,7 +96,7 @@
     }
     function words() {
         var code = 'ru';
-        // Read-only lookup of the interface language; this plugin never writes Storage.
+        // Read-only lookup of the interface language.
         try { code = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('language', 'ru')) || 'ru'); } catch (ignore) { /* default */ }
         return WORDS[code] || WORDS.ru;
     }
@@ -170,6 +170,7 @@
     /* ATVP_MODULE:hero */
     /* ATVP_MODULE:focus */
     /* ATVP_MODULE:settings */
+    /* ATVP_MODULE:ratings */
     /* ATVP_MODULE:backdrop */
     function refresh() {
         state.frame = 0;
@@ -220,6 +221,7 @@
                 state.entryTimer = window.setTimeout(finishEntry, 4000);
             }
         }
+        syncRatings(state.fullRoot, active && active.card);
         if (state.entryHome) checkEntry();
         if (state.preview && state.fullRoot === state.preview.parentNode &&
             !state.fullRoot.classList.contains('activity--load')) {
@@ -321,6 +323,8 @@
         if (style && style.parentNode) style.parentNode.removeChild(style);
     }
     function pauseTheme() {
+        clearRatings();
+        ratingCache = [];
         finishEntry();
         stopWarmup();
         releaseBridge();
@@ -340,7 +344,7 @@
         state.jquery = null;
         var bridge = window.__apple_tv_plus_activity_bridge;
         if (bridge && bridge.callback === activityEvent) bridge.callback = null;
-        if (bridge && bridge.fullCallback === warmDetail) bridge.fullCallback = null;
+        if (bridge && bridge.fullCallback === fullUpdate) bridge.fullCallback = null;
         if (bridge && bridge.lineCallback === lineEvent) bridge.lineCallback = null;
         if (document.body) appearance(false);
     }

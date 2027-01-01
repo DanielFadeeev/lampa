@@ -4,7 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 let runtime = fs.readFileSync(path.join(root, 'src/runtime.js'), 'utf8').replace(/\r\n/g, '\n');
 // Inline the fragments in the same closure, preserving declaration order.
-for (const name of ['hero', 'focus', 'settings', 'backdrop']) {
+for (const name of ['hero', 'focus', 'settings', 'ratings', 'backdrop']) {
     const slot = '    /* ATVP_MODULE:' + name + ' */\n';
     if (runtime.split(slot).length !== 2) throw Error('Expected one module marker: ' + name);
     const source = fs.readFileSync(path.join(root, 'src/runtime-' + name + '.js'), 'utf8').replace(/\r\n/g, '\n');

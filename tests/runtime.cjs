@@ -73,6 +73,75 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
 
 
 (async () => {
+    for (const keys of [false,true]) {
+        const g=setup(1280), calls=[];
+        const el=g.activity('full','<div class="full-start-new__rate-line"><div class="rate--imdb"><div>8.5</div></div></div>');
+        el.classList.add('activity--active');
+        g.activities.current={el,id:21,component:'full',card:movie(21,{imdb_id:'tt0123456'})};
+        if(keys)Object.assign(g.storage,{atvp_omdb_key:'test-one',atvp_mdblist_key:'test-two'});
+        const original=el.innerHTML;
+        g.w.Lampa.Network={silent:(url,ok)=>calls.push({url,ok})};
+        g.load();await sleep(80);
+        assert.equal(el.innerHTML,original);
+        assert.equal(calls.length,0);
+        const toggle=g.fields.find(f=>f.param.name==='atvp_ratings_enabled').onChange;
+        g.w.lampa_omdb_plugin_loaded=true;
+        toggle(true);assert.equal(calls.length,0);assert.equal(el.innerHTML,original);
+        g.w.lampa_omdb_plugin_loaded=false;
+        toggle(true);
+        const average=()=>el.querySelector('.atvp-rating-mean').textContent;
+        assert.equal(average(),'~ 8.0');
+        assert.equal(calls.length,keys?2:0);
+        if(keys){
+            assert.ok(calls[0].url.startsWith('https://www.omdbapi.com/'));
+            assert.ok(calls[1].url.startsWith('https://api.mdblist.com/'));
+            calls[0].ok({imdbRating:'8.0',Metascore:'75',Ratings:[{Source:'Rotten Tomatoes',Value:'90%'}]});
+            calls[1].ok({ratings:[{source:'letterboxd',value:4},{source:'trakt',score:80}]});
+            assert.equal(average(),'~ 8.0');
+            assert.equal(el.querySelectorAll('.atvp-rating-pill').length,7);
+        }
+        el.insertAdjacentHTML('beforeend','<div class="omdb-mdb-yarik-rate"></div>');
+        await sleep(10);
+        assert.ok(!el.querySelector('.atvp-ratings'));
+        el.lastChild.remove();
+        toggle(true);assert.equal(calls.length,keys?2:0);
+        let menu;
+        g.w.Lampa.Controller={enabled:()=>({name:'settings'}),toggle:()=>{}};
+        g.w.Lampa.Input={edit:(options,save)=>save('edited-key')};
+        g.w.Lampa.Select={show:m=>menu=m};
+        g.fields.find(f=>f.param.name==='atvp_ratings_config').onChange();
+        assert.equal(menu.items.length,10);
+        assert.ok(!JSON.stringify(menu.items).includes('test-one'));
+        menu.onSelect(menu.items[0]);assert.ok(!el.querySelector('.atvp-rating-mean'));
+        menu.onSelect(menu.items[8]);assert.equal(g.storage.atvp_omdb_key,'edited-key');
+        assert.ok(!JSON.stringify(menu.items).includes('edited-key'));
+        toggle(false);assert.equal(el.innerHTML,original);
+        toggle(true);
+        g.w.__apple_tv_plus_ui.destroy();
+        calls.at(-1).ok({imdbRating:'10'});
+        assert.equal(el.innerHTML,original);
+        g.dom.window.close();
+    }
+    {
+        const g=setup(1280), calls=[];
+        const el=g.activity('full','<div class="full-start-new__rate-line"></div>');
+        el.classList.add('activity--active');
+        g.storage.atvp_mdblist_key='mock';
+        g.storage.atvp_ratings_enabled=true;
+        g.w.Lampa.Network={silent:(url,ok)=>{calls.push(url);ok({ratings:[{source:'trakt',score:90}]});}};
+        const open=id=>{
+            g.activities.current={el,id,component:'full',card:movie(id)};
+            g.listeners.full.forEach(fn=>fn({type:'complite',object:{id},data:{movie:g.activities.current.card}}));
+        };
+        g.load();await sleep(80);
+        for(let id=1;id<=51;id++)open(id);
+        assert.equal(calls.length,51);
+        open(2);assert.equal(calls.length,51);
+        open(1);assert.equal(calls.length,52);
+        g.fields[2].onChange(false);
+        assert.ok(!el.querySelector('.atvp-ratings'));
+        g.w.__apple_tv_plus_ui.destroy();g.dom.window.close();
+    }
     // 1. mount: hero, eyebrow, meta, genres, w1280 on wide screens
     let t = setup(1920);
     const cards = [1, 2, 3].map((n) => t.card(movie(n)));
@@ -315,8 +384,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.1','1.6.2'));await sleep(100);
-    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,8);
+    t.w.eval(code.replaceAll('1.6.2','1.6.3'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
@@ -540,7 +609,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
         g.load();await sleep(90);g.finishImages();await sleep(700);
         const ui=g.w.__apple_tv_plus_ui;
-        assert.equal(g.fields.length,8);
+        assert.equal(g.fields.length,10);
         const shots=g.fields.find(f=>f.param.name==='atvp_hide_shots');
         const hidden=()=>g.d.body.classList.contains('atvp-hide-shots');
         assert.equal(shots.param.default,false);
@@ -551,7 +620,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         shots.onChange(true);assert.ok(!hidden());
         g.w.Lampa.Plugins.get=()=>[{url:'noshots.js',status:0}];
         shots.onChange(true);assert.ok(hidden());
-        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,8);
+        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,10);
         assert.ok(!g.d.querySelector('.atvp-nav,.atvp-oled,.atvp-clock-off,.atvp-compact,.atvp-large'));
         assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);

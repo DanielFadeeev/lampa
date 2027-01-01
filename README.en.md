@@ -6,7 +6,7 @@
 
 A fast, minimal Lampa theme for Smart TVs.<br>Designed to stay responsive even on low-memory devices.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.1"><img alt="v1.6.1" src="https://img.shields.io/badge/v1.6.1-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.2"><img alt="v1.6.2" src="https://img.shields.io/badge/v1.6.2-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -28,11 +28,13 @@ https://danielfadeeev.github.io/lampa/apple.js
 - Strict ES5 with zero runtime dependencies. No `backdrop-filter`, card shadows or focus `scale()`.
 - Light mode activates automatically on LG webOS, Samsung Tizen and TVs with ≤2 GB of RAM. `resetBitmap` releases unused buffers.
 - Posters and Hero artwork fade in smoothly. **Back** immediately reveals the catalog.
-- Eight live settings with Russian, English and Ukrainian menus.
+- Ten settings with Russian, English and Ukrainian menus.
 
 ## Built-in features
 
 Horizon includes the details layout, Hero banner, OLED theme, header clock, top navigation and optional Shots hiding. Disable overlapping UI plugins such as Cardify to avoid conflicting styles.
+
+Extended ratings average the selected scores on a 10-point scale. Native scores need no key. Optional keys are stored in Lampa and sent directly to their respective providers with the title ID. Clear a key by submitting an empty field. Horizon defers to avgrating.js.
 
 ## Gallery
 
@@ -63,6 +65,8 @@ Horizon includes the details layout, Hero banner, OLED theme, header clock, top 
 | Poster size | Compact, Standard (default) or Large |
 | Header clock | On by default |
 | Top navigation | Off by default. Home, Movies and TV shows on wide screens with native menu entries. |
+| Extended ratings | Off by default |
+| Rating sources and keys | Choose scores and configure OMDb or MDBList |
 | Hide Shots | Off by default. Defers to No Shots when active. |
 
 ### Performance
