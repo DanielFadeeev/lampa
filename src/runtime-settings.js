@@ -13,6 +13,7 @@
     function updateNav(on) {
         var jq = jquery(), host = document.querySelector('.head__actions');
         if (!on && state.nav) {
+            window.removeEventListener('resize', navFocus);
             if (jq) jq(state.nav).remove();
             else if (state.nav.parentNode) state.nav.parentNode.removeChild(state.nav);
             state.nav = null;
@@ -39,6 +40,7 @@
         if (nav.firstChild) {
             host.insertBefore(nav,host.firstChild);
             state.nav = nav;
+            window.addEventListener('resize', navFocus);
             navFocus();
         }
     }
@@ -288,7 +290,6 @@
         document[listen]('keydown', remoteKey, true);
         document[listen]('load', posterReady, true);
         window[listen]('resize', resizeHero);
-        window[listen]('resize', navFocus);
     }
     function hookLampa() {
         registerSettings();

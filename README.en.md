@@ -6,7 +6,7 @@
 
 A fast, minimal Lampa theme for Smart TVs.<br>Designed to stay responsive even on low-memory devices.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.6"><img alt="v1.6.6" src="https://img.shields.io/badge/v1.6.6-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.7"><img alt="v1.6.7" src="https://img.shields.io/badge/v1.6.7-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>

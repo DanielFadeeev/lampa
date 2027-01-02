@@ -429,7 +429,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.6','1.6.7'));await sleep(100);
+    t.w.eval(code.replaceAll('1.6.7','1.6.8'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -727,6 +727,40 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(select.show(source,42),source);
         assert.ok(!hidden());assert.equal(change,null);assert.ok(!g.d.querySelector('.atvp-ui,.atvp-large,.atvp-clock-off'));
         g.dom.window.close();
+    }
+    {
+        const g=setup(1280);
+        const w=g.w, listeners=new Set();
+        for(const method of ['addEventListener','removeEventListener']){
+            const original=w[method];
+            w[method]=function(type,fn,options){
+                if(type==='resize')listeners[method==='addEventListener'?'add':'delete'](fn);
+                return original.call(this,type,fn,options);
+            };
+        }
+        Object.assign(g.storage,{atvp_hero_enabled:false,atvp_top_nav:true});
+        g.d.body.insertAdjacentHTML('afterbegin','<div class="head__actions"></div><div class="menu__item" data-action="main">Home</div>');
+        w.$=el=>({on(){},off(){},remove(){el.remove()}});
+        w.$.fn={on:true};
+        g.load();await sleep(90);
+        const set=(key,on)=>g.fields.find(f=>f.param.name==='atvp_'+key).onChange(on);
+        assert.equal(w.__apple_tv_plus_ui.heroEnabled,false);
+        for(const width of [1280,600,800,801,1280]){
+            w.innerWidth=width;
+            w.dispatchEvent(new w.Event('resize'));
+            assert.equal(g.d.querySelector('.atvp-nav-item').matches('.selector'),width>800);
+        }
+        for(const key of ['top_nav','theme_enabled']){
+            assert.equal(listeners.size,1);
+            set(key,false);
+            assert.equal(listeners.size,0);
+            assert.equal(g.d.querySelector('.atvp-nav'),null);
+            set(key,true);
+        }
+        assert.equal(listeners.size,1);
+        w.__apple_tv_plus_ui.destroy();
+        assert.equal(listeners.size,0);
+        w.close();
     }
     {
         const g=setup(1280);
