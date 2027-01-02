@@ -1,5 +1,5 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.6.7 — Android TV / low-paint edition.
+ * Горизонт (Horizon) theme for Lampa 1.7.0 — Android TV / low-paint edition.
  * Optional rating sources use user-provided keys. No telemetry. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.6.7';
+    var VERSION = '1.7.0';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -49,10 +49,10 @@
     var css = /* ATVP_THEME_CSS */ "";
 
     var WORDS = {
-        ru: { movie: 'Фильм', tv: 'Сериал' },
-        uk: { movie: 'Фільм', tv: 'Серіал' },
-        be: { movie: 'Фільм', tv: 'Серыял' },
-        en: { movie: 'Movie', tv: 'Series' }
+        ru: { left: 'Осталось % мин', ends: 'до', movie: 'Фильм', tv: 'Сериал' },
+        uk: { left: 'Залишилось % хв', ends: 'до', movie: 'Фільм', tv: 'Серіал' },
+        be: { left: 'Засталося % хв', ends: 'да', movie: 'Фільм', tv: 'Серыял' },
+        en: { left: '% min left', ends: 'ends', movie: 'Movie', tv: 'Series' }
     };
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var STAR_PATH = 'M12 2.6l2.83 6.08 6.67.78-4.93 4.56 1.31 6.58L12 17.3l-5.88 3.3 1.31-6.58L2.5 9.46l6.67-.78z';
@@ -172,6 +172,24 @@
     /* ATVP_MODULE:settings */
     /* ATVP_MODULE:ratings */
     /* ATVP_MODULE:backdrop */
+    var finishChip, finishMovie;
+    function movieEnd(root, movie) {
+        if (!root || root !== state.fullRoot) finishMovie = null;
+        if (movie && (movie.runtime || !finishMovie || movie.id !== finishMovie.id)) finishMovie = movie;
+        movie = finishMovie;
+        var details = root && root.querySelector('.full-start-new__details');
+        var minutes = movie && Number(movie.runtime);
+        if (!details || !(minutes > 0) || movie.first_air_date || movie.original_name ||
+            movie.media_type === 'tv' || movie.number_of_seasons || !isFinite(minutes)) {
+            if (finishChip && finishChip.parentNode) finishChip.parentNode.removeChild(finishChip);
+            finishChip = null;
+            return;
+        }
+        var end = new Date(Date.now() + minutes * 60000);
+        if (!finishChip) finishChip = make('span','atvp-finish');
+        setText(finishChip,words().ends + ' ' + ('0' + end.getHours()).slice(-2) + ':' + ('0' + end.getMinutes()).slice(-2));
+        if (finishChip.parentNode !== details) details.appendChild(finishChip);
+    }
     function refresh() {
         state.frame = 0;
         if (state.destroyed || document.hidden) return;
@@ -208,6 +226,7 @@
                 state.fullRoot.classList.remove('atvp-full');
                 state.fullRoot.classList.remove('atvp-leaving');
             }
+            movieEnd(null);
             state.fullRoot = null;
         }
         if (active && active.component === 'full' && root) root.classList.remove('atvp-leaving');
@@ -222,6 +241,7 @@
                 state.entryTimer = window.setTimeout(finishEntry, 4000);
             }
         }
+        if (state.fullRoot) movieEnd(state.fullRoot,active.card);
         syncRatings(state.fullRoot, active && active.card);
         if (state.entryHome) checkEntry();
         if (state.preview && state.fullRoot === state.preview.parentNode &&
@@ -324,6 +344,7 @@
         if (style && style.parentNode) style.parentNode.removeChild(style);
     }
     function pauseTheme() {
+        movieEnd(null);
         clearRatings();
         resetRatingsCache();
         finishEntry();

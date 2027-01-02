@@ -73,6 +73,43 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
 
 
 (async () => {
+    for(const [language,left,end] of [['ru','Осталось 34 мин','до'],['en','34 min left','ends'],['uk','Залишилось 34 хв','до'],['be','Засталося 34 хв','да']]){
+        const g=setup(1280),w=g.w;
+        Object.assign(g.storage,{language,atvp_top_nav:true});
+        const card=g.card(movie(1,{timeline:{duration:4080,time:2040,percent:50}}));
+        g.mainActivity([{title:'Test',cards:[card]}]);
+        g.d.body.insertAdjacentHTML('afterbegin','<div class="head__actions"></div>'+['main','settings','movie'].map(id=>'<div class="menu__item selector" data-action="'+id+'">'+id+'</div>').join(''));
+        w.$=el=>({on(){},off(){},remove(){el.remove()}});
+        w.$.fn={on:true};
+        let menu;
+        w.Lampa.Select={show:p=>{menu=p}};
+        g.load();await sleep(100);
+        const set=(key,v)=>g.fields.find(f=>f.param.name==='atvp_'+key).onChange(v);
+        assert.equal(g.d.querySelector('.atvp-remaining').textContent,left);
+        assert.equal(g.d.querySelector('.atvp-progress-fill').style.width,'50%');
+        const row=g.d.querySelector('[data-action="movie"]');
+        function check(hidden){
+            assert.equal(row.matches('.selector'),!hidden);
+            assert.equal(row.matches('.atvp-menu-hidden'),hidden);
+            assert.equal(g.d.querySelectorAll('.atvp-nav-item').length,hidden?1:2);
+        }
+        set('menu_config');assert.deepEqual(Array.from(menu.items,i=>i.id),['movie']);
+        const flip=()=>menu.onSelect(menu.items[0]);
+        flip();check(true);flip();check(false);flip();check(true);
+        set('dim_backdrop',true);assert.ok(g.d.body.matches('.atvp-dim'));
+        set('theme_enabled',false);assert.ok(row.matches('.selector')&&!g.d.body.matches('.atvp-dim'));
+        set('theme_enabled',true);check(true);
+        const el=g.activity('full','<div class="full-start-new__details"></div>');
+        const data=movie(2,{runtime:90});
+        g.activities.current={component:'full',el,card:data};
+        w.Date.now=()=>new w.Date(2026,1,1,22,15).getTime();
+        for(let i=0;i<2;i++)g.listeners.full[0]({type:'complite',data:{movie:data}});
+        assert.equal(el.querySelectorAll('.atvp-finish').length,1);
+        assert.equal(el.querySelector('.atvp-finish').textContent,end+' 23:45');
+        w.__apple_tv_plus_ui.destroy();
+        assert.ok(row.matches('.selector')&&!g.d.querySelector('.atvp-finish,.atvp-menu-hidden,.atvp-dim'));
+        w.close();
+    }
     for (const keys of [false,true]) {
         const g=setup(1280), calls=[];
         const el=g.activity('full','<div class="full-start-new__rate-line"><div class="rate--imdb"><div>8.5</div></div><div class="full-start__rate rate--kp"><div>8.7</div><div>KP</div></div></div>');
@@ -429,8 +466,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.7','1.6.8'));await sleep(100);
-    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
+    t.w.eval(code.replaceAll('1.7.0','1.7.1'));await sleep(100);
+    assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,12);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
     assert.equal(t.d.querySelectorAll('.atvp-hero').length,1);
@@ -654,7 +691,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.mainActivity(rows.map((c,i)=>({title:'Row',cards:i?[c]:[c,g.card(movie(8))]})));
         g.load();await sleep(90);g.finishImages();await sleep(700);
         const ui=g.w.__apple_tv_plus_ui;
-        assert.equal(g.fields.length,10);
+        assert.equal(g.fields.length,12);
         const shots=g.fields.find(f=>f.param.name==='atvp_hide_shots');
         const hidden=()=>g.d.body.classList.contains('atvp-hide-shots');
         assert.equal(shots.param.default,false);
@@ -682,7 +719,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(select.show(source,42),source);
         g.w.Lampa.Plugins.get=()=>[{url:'noshots.js',status:0}];
         shots.onChange(true);assert.ok(hidden());
-        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,10);
+        assert.equal(new Set(g.fields.map(f=>f.param.name)).size,12);
         assert.ok(!g.d.querySelector('.atvp-nav,.atvp-oled,.atvp-clock-off,.atvp-compact,.atvp-large'));
         assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
@@ -701,6 +738,11 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
             assert.ok(g.fields[8].field.description && g.fields[9].field.description);
             assert.equal(g.fields[8].field.description,dict.atvp_scores[language]);
             assert.equal(g.fields[9].field.description,dict.atvp_sources[language]);
+            for(const [i,key,hint] of [[10,'menu_config','menuHint'],[11,'dim_backdrop','dimHint']]){
+                assert.ok(dict['atvp_'+hint][language]);
+                assert.equal(g.fields[i].field.description,dict['atvp_'+hint][language]);
+                assert.equal(g.fields[i].field.name,dict['atvp_'+key][language]);
+            }
             assert.equal(section.name,dict.atvp_horizon[language]);
             assert.equal(g.fields[0].field.name,dict.atvp_hero_enabled[language]);
             assert.equal(g.fields[0].field.description,dict.atvp_summary[language]);

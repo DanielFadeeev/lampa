@@ -33,9 +33,9 @@ assert.ok(!/animation[^;{}]*box-shadow/.test(embedded), 'no box-shadow animation
 assert.ok(!/will-change\s*:\s*(?!auto)\S/.test(embedded), 'no persistent will-change');
 assert.ok(!/head__time-(?:now|date|week)/.test(embedded), 'no dead clock css');
 assert.ok(!/\.atvp-hero__eyebrow\s*\{[^}]*display:\s*none/.test(embedded), 'eyebrow is alive');
-const allowedWrites = /Lampa\.Storage\.set\(['"]atvp_(?:rating_['"]\s*\+\s*\w+|['"]\s*\+\s*\w+\s*\+\s*['"]_key['"])/g;
+const allowedWrites = /Lampa\.Storage\.set\(['"]atvp_(?:hidden_menu['"]|rating_['"]\s*\+\s*\w+|['"]\s*\+\s*\w+\s*\+\s*['"]_key['"])/g;
 for(const code of [runtime,bundle]){
-    assert.equal((code.match(allowedWrites)||[]).length,2);
+    assert.equal((code.match(allowedWrites)||[]).length,3);
     assert.doesNotMatch(code.replace(allowedWrites,''),/Storage\s*\.\s*set\b/);
 }
 assert.ok(!/Storage\s*\.\s*(?:add|remove|cache)\s*\(/.test(runtime), 'no other storage mutations');
@@ -45,7 +45,7 @@ const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
 assert.equal(subtrees.length, 4, 'focused card, bootstrap and bounded detail handoff and rating line');
 assert.ok(subtrees.every((l) => /watch\.observe\(line|state\.cardObserver\.observe\(card|state\.entryObserver\.observe\(root|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
-assert.match(runtime, /VERSION = '1\.6\.7'/);
+assert.match(runtime, /VERSION = '1\.7\.0'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
 assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 assert.ok(intermediate.includes(read('src/noshots-compat.js').replace(/\r\n/g,'\n')));
@@ -67,11 +67,12 @@ for(const text of [bundle,embedded]){
         assert.ok(values.length && values.every(v=>v===allowed),prop+' reset only: '+values);
     }
 }
-for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav','hide_shots','ratings_enabled','ratings_config'])assert.ok(runtime.includes(key));
-assert.equal(bundle.split('\n')[0], '/* Horizon 1.6.7 | MIT | https://github.com/DanielFadeeev/lampa */');
+for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav','hide_shots','ratings_enabled','ratings_config','menu_config','dim_backdrop'])assert.ok(runtime.includes(key));
+assert.equal(bundle.split('\n')[0], '/* Horizon 1.7.0 | MIT | https://github.com/DanielFadeeev/lampa */');
 assert.doesNotMatch(bundle, /setInterval|localStorage|sessionStorage/);
 for (const key of ['__apple_tv_plus_ui','__atvp_noshots_compat','atvp_hero_enabled','atvp_perf_mode']) assert.ok(bundle.includes(key), key);
 assert.ok(Buffer.byteLength(bundle) < Buffer.byteLength(intermediate));
+for(const name of ['card-watched','time-line','atvp-dim','atvp-progress','atvp-finish','atvp-menu-hidden'])assert.ok(css.includes('.'+name));
 assert.equal(compactCss('/* test */ .a .b { width: calc(10px + env(safe-area-inset-left, 0px)) !important; content: "a  b"; }'),
     '.a .b{width:calc(10px + env(safe-area-inset-left, 0px))!important;content:"a  b"}');
 assert.match(css,/body\.atvp-ui\.atvp-oled \.background.*opacity: 0 !important/);
@@ -81,7 +82,7 @@ assert.ok(!bundle.includes('#{atvp_'));
 assert.match(css,/\.atvp-oled \.activitys > \.activity\.activity--active:not\(\.atvp-entering\)/);
 assert.ok(!read('src/noshots-compat.js').includes('outerHTML'));
 assert.match(runtime,/if \(!state.light\) void image.offsetWidth/);
-assert.equal(JSON.parse(read('package.json')).version,'1.6.7');
+assert.equal(JSON.parse(read('package.json')).version,'1.7.0');
 
 assert.doesNotMatch(read('src/runtime-ratings.js'),/corsproxy|allorigins|koyeb|wikimedia|setInterval/i);
 console.log('PASS contracts');

@@ -6,7 +6,7 @@
 
 A fast, minimal Lampa theme for Smart TVs.<br>Designed to stay responsive even on low-memory devices.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.6.7"><img alt="v1.6.7" src="https://img.shields.io/badge/v1.6.7-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.0"><img alt="v1.7.0" src="https://img.shields.io/badge/v1.7.0-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -28,7 +28,8 @@ https://danielfadeeev.github.io/lampa/apple.js
 - Strict ES5 with zero runtime dependencies. No `backdrop-filter`, card shadows or focus `scale()`.
 - Light mode activates automatically on LG webOS, Samsung Tizen and TVs with ≤2 GB of RAM. `resetBitmap` releases unused buffers.
 - Posters and Hero artwork fade in smoothly. **Back** immediately reveals the catalog.
-- Ten settings with Russian, English and Ukrainian menus.
+- 12 settings in Russian, English, Ukrainian and Belarusian.
+- Hero shows local watch progress and time left. Movie details show the finish time. Posters keep one episode row, and torrent lists highlight bitrate and size.
 
 ## Built-in features
 
@@ -69,6 +70,8 @@ Extended ratings average the selected scores on a 10-point scale. Native scores 
 | Header clock | On by default |
 | Top navigation | Off by default. Home, Movies and TV shows on wide screens with native menu entries. |
 | Extended ratings | Off by default |
+| Sidebar | Hide sections and their top shortcuts. Home and Settings stay available. |
+| Dim backdrops | Darken Hero and movie artwork. Off by default. |
 | Rating sources and keys | Choose scores and configure OMDb or MDBList |
 | Hide Shots | Off by default. Defers to No Shots when active. |
 

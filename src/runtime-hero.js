@@ -237,7 +237,13 @@
         meta.appendChild(rating);
         meta.appendChild(facts);
         var overview = make('div', 'atvp-hero__overview');
-        [eyebrow, title, meta, overview].forEach(function (node) { content.appendChild(node); });
+        var progress = make('div','atvp-progress');
+        var track = make('div','time-line');
+        track.appendChild(make('div','atvp-progress-fill'));
+        progress.appendChild(track);
+        progress.appendChild(make('span','atvp-remaining'));
+        progress.hidden = true;
+        [eyebrow, title, meta, overview, progress].forEach(function (node) { content.appendChild(node); });
         hero.appendChild(content);
         root.appendChild(hero);
         root.classList.add('atvp-home');
@@ -245,7 +251,7 @@
         state.scroll = scroll;
         state.hero = hero;
         state.refs = {
-            images: images, cover: cover, eyebrow: eyebrow, title: title, meta: meta,
+            progress: progress, images: images, cover: cover, eyebrow: eyebrow, title: title, meta: meta,
             rating: rating, ratingValue: ratingValue, facts: facts, overview: overview
         };
         // A new DOM must be populated even when the previously selected title
@@ -411,6 +417,29 @@
         var title = line && line.querySelector('.items-line__title');
         return title ? clean(title.textContent).slice(0, 60) : '';
     }
+    function watchProgress(card, data) {
+        var row = state.refs.progress;
+        var t = data.timeline || card.timeline || {};
+        var nativeBar = card.querySelector('.card-watched .time-line > div') || card.querySelector('.time-line > div');
+        var api = window.Lampa && Lampa.Timeline;
+        try {
+            var hash = (nativeBar && nativeBar.parentNode.getAttribute('data-hash')) || t.hash || data.hash;
+            if (!hash && data.original_title && !data.original_name && Lampa.Utils) hash = Lampa.Utils.hash(data.original_title);
+            if (hash && api && api.view) {
+                var saved = api.view(hash);
+                if (saved && saved.percent) t = saved;
+            }
+        } catch (ignore) {}
+        var duration = Number(t.duration) || (data.original_name ? 0 : Number(data.runtime) * 60);
+        var percent = Number(t.percent) || (duration && t.time * 100 / duration) ||
+            (nativeBar && /%$/.test(nativeBar.style.width) && parseFloat(nativeBar.style.width));
+        row.parentNode.classList.toggle('atvp-with-progress',!!(percent > 0 && percent < 100));
+        row.hidden = !(percent > 0 && percent < 100);
+        if (row.hidden) return;
+        row.firstChild.firstChild.style.width = percent + '%';
+        var left = Math.ceil((duration - (Number(t.time) || duration * percent / 100)) / 60);
+        setText(row.lastChild,left > 0 && isFinite(left) ? words().left.replace('%',left) : '');
+    }
     function updateHero(card) {
         state.focusTimer = 0;
         state.pendingCard = null;
@@ -428,6 +457,7 @@
                 (card.compareDocumentPosition(state.currentCard) & 4));
         }
         state.currentCard = card;
+        watchProgress(card,data);
         observeCard(card);
         var desiredArtwork = artwork(data);
         if (!desiredArtwork) {

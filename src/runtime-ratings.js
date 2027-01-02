@@ -197,9 +197,10 @@
         if (mdb && path) requestScores(entry,'mdblist','https://api.mdblist.com/' + path + '?apikey=' + encodeURIComponent(mdb));
     }
     function fullUpdate(event) {
-        if (prefs.ratings_enabled && event && event.type === 'complite' && event.data && event.data.movie) {
+        if (prefs.theme_enabled && event && event.type === 'complite' && event.data && event.data.movie) {
             var active = activeActivity();
             if (active && active.component === 'full' && (!event.object || !active.id || String(active.id) === String(event.object.id))) {
+                movieEnd(active.root,event.data.movie);
                 syncRatings(active.root,event.data.movie);
             }
         }

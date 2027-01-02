@@ -1203,3 +1203,64 @@ body.atvp-ui.atvp-oled .atvp-full .full-start__status,
 body.atvp-ui.atvp-oled .atvp-rated > .full-start__rate { background: #0a0a0c !important; }
 body.atvp-ui.atvp-oled .atvp-rating-pill { background: #0a0a0c; }
 body.atvp-ui .atvp-ratings .atvp-rating-mean { background: #f5f5f7; color: #111318; }
+
+body.atvp-ui .menu__item.atvp-menu-hidden { display: none !important; }
+body.atvp-ui .card__view .card-watched {
+    position: absolute;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-radius: 0 0 .7em .7em;
+    background: linear-gradient(transparent,rgba(0,0,0,.82));
+    padding: 1.6em .55em .45em;
+    pointer-events: none;
+}
+body.atvp-ui .card__view .card-watched__inner,
+body.atvp-ui .card__view .card-watched__body { padding: 0; }
+body.atvp-ui .card__view .card-watched__item { margin: 0; color: #fff; }
+body.atvp-ui .card__view .card-watched__item + .card-watched__item { display: none; }
+body.atvp-ui .card__view .card-watched__item > span {
+    display: block;
+    margin-right: 4.4em;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.atvp-ui .card .time-line,
+body.atvp-ui .full-episode .time-line,
+body.atvp-ui .atvp-progress .time-line {
+    background: rgba(255,255,255,.26);
+    margin-top: .38em;
+    height: 3px;
+    border-radius: 2px;
+    overflow: hidden;
+}
+body.atvp-ui .card .time-line > div,
+body.atvp-ui .full-episode .time-line > div,
+body.atvp-ui .atvp-progress-fill { height: 3px; background: #fff; }
+body.atvp-ui .atvp-progress {
+    display: flex;
+    align-items: center;
+    margin-top: .65em;
+    font-size: .86em;
+    color: #ededee;
+    white-space: nowrap;
+}
+body.atvp-ui .atvp-with-progress .atvp-hero__overview { -webkit-line-clamp: 1; }
+body.atvp-ui .atvp-progress[hidden] { display: none; }
+body.atvp-ui .atvp-progress .time-line { width: 32%; margin: 0 .8em 0 0; }
+body.atvp-ui .atvp-finish { margin-left: .65em; font-weight: 600; white-space: nowrap; }
+body.atvp-ui.atvp-dim .atvp-hero__art.atvp-image-visible,
+body.atvp-ui.atvp-dim .atvp-hero__cover.atvp-image-visible,
+body.atvp-ui.atvp-dim .atvp-full .atvp-bridge,
+body.atvp-ui.atvp-dim .atvp-full .full-start__background.loaded:not(.dim) { opacity: .54; }
+
+body.atvp-ui .torrent-item__title { font-weight: 600; line-height: 1.28; }
+body.atvp-ui .torrent-item__ffprobe > div { font-weight: 500; border-radius: .35em; }
+body.atvp-ui .torrent-item__details { font-variant-numeric: tabular-nums; line-height: 1.35; }
+body.atvp-ui .torrent-item:not(.focus) .torrent-item__tracker { color: #b9bbc1; }
+body.atvp-ui .torrent-item:not(.focus) .torrent-item__bitrate,
+body.atvp-ui .torrent-item:not(.focus) .torrent-item__seeds { color: #fafafa; font-weight: 600; }
+body.atvp-ui .torrent-item:not(.focus) .torrent-item__grabs { color: #dedee2; }
+body.atvp-ui .torrent-item__size { font-weight: 700; }

@@ -110,7 +110,18 @@ async function checkSeam(page,y,width) {
      await page.evaluate(({hero,mode})=>{
       window.field.onChange(hero);
       window.perf.onChange(mode);
-
+      window.opts.atvp_palette.onChange('oled');
+      window.opts.atvp_dim_backdrop.onChange(true);
+      if(!document.body.matches('.atvp-dim.atvp-oled'))throw Error('OLED dimmer');
+      if(hero){
+       const sample=document.createElement('div');
+       sample.className='atvp-hero__art atvp-image-visible';
+       document.querySelector('.atvp-hero').appendChild(sample);
+       if(getComputedStyle(sample).opacity!=='0.54')throw Error('Hero dim');
+       sample.remove();
+      }
+      window.opts.atvp_dim_backdrop.onChange(false);
+      window.opts.atvp_palette.onChange('graphite');
      },{hero,mode});
      const fade=await page.evaluate(async()=>{
       const card=document.querySelector('.card'),img=card.querySelector('img');
@@ -255,6 +266,11 @@ async function checkSeam(page,y,width) {
     card.innerHTML='<div class="card__view" style="position:relative;height:10em"><div class="card__quality" style="position:absolute;background:#ffe216;left:-.8em"><div>BDRIP</div></div><div class="card__type" style="position:absolute">TV</div><div class="card__icons" style="position:absolute"></div><div class="card__vote" style="position:absolute">7.9</div></div>';
     const box=s=>card.querySelector(s).getBoundingClientRect();
     const q=box('.card__quality'),v=box('.card__vote'),poster=box('.card__view');
+    const watched=document.createElement('div');
+    watched.className='card-watched';
+    watched.innerHTML='<div class="card-watched__item"><span>Episode 12</span><div class="time-line"><div></div></div></div><div class="card-watched__item">Next</div>';
+    card.querySelector('.card__view').appendChild(watched);
+    if(box('.time-line').height!==3||watched.lastChild.offsetHeight||Math.abs(box('.card-watched').bottom-poster.bottom)>1)throw Error('Episode progress');
     const row=document.createElement('div');
     row.className='torrent-item';
     const trackers=Array.from({length:7},(_,i)=>'tracker-'+i+'.long-example-domain.org').join(', ');
@@ -300,6 +316,14 @@ async function checkSeam(page,y,width) {
     window.active.card={id:123,vote_average:7.5,imdb_rating:8.5,cub_rating:8};
     const line=full.querySelector('.full-start-new__rate-line');
     line.insertAdjacentHTML('beforeend','<div class="full-start__rate rate--kp"><div>8.7</div></div>');
+    const sample=document.createElement('img');
+    sample.className='full-start__background loaded';
+    full.appendChild(sample);
+    window.opts.atvp_dim_backdrop.onChange(true);
+    sample.style.transition='none';
+    if(getComputedStyle(sample).opacity!=='0.54')throw Error('Detail dim');
+    window.opts.atvp_dim_backdrop.onChange(false);
+    sample.remove();
     window.opts.atvp_ratings_enabled.onChange(true);
     const kp=full.querySelector('.atvp-rating-kp');
     if(!kp || kp.offsetHeight!==full.querySelector('.atvp-rating-imdb').offsetHeight ||

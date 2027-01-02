@@ -2,9 +2,55 @@
         ['hero_enabled',true], ['perf_mode','auto',['auto','standard','light']],
         ['theme_enabled',true], ['palette','graphite',['graphite','oled']],
         ['poster_size','standard',['compact','standard','large']], ['head_clock',true], ['top_nav',false], ['hide_shots',false],
-        ['ratings_enabled',false], ['ratings_config',false]
+        ['ratings_enabled',false], ['ratings_config',false], ['menu_config',false], ['dim_backdrop',false]
     ];
     var prefs = {theme_enabled:true,head_clock:true};
+    var hiddenActions = [];
+    function sidebarItems() {
+        return Array.prototype.filter.call(document.querySelectorAll('.menu__item[data-action]'),function (node) {
+            var action = node.getAttribute('data-action');
+            return action && action !== 'main' && action !== 'settings';
+        });
+    }
+    function applySidebar(on) {
+        sidebarItems().forEach(function (node) {
+            var hide = on && hiddenActions.indexOf(node.getAttribute('data-action')) !== -1;
+            if (hide && node.classList.contains('selector')) {
+                node.classList.add('atvp-restore-selector');
+                node.classList.remove('selector');
+            } else if (!hide && node.classList.contains('atvp-restore-selector')) {
+                node.classList.remove('atvp-restore-selector');
+                node.classList.add('selector');
+            }
+            node.classList.toggle('atvp-menu-hidden',hide);
+        });
+    }
+    function menuConfig(tr, selected) {
+        if (state.destroyed || !Lampa.Select || !Lampa.Storage) return;
+        var actions = [], items = [];
+        sidebarItems().forEach(function (node) {
+            var id = node.getAttribute('data-action');
+            if (actions.indexOf(id) !== -1) return;
+            actions.push(id);
+            items.push({id:id, title:(node.querySelector('.menu__text') || node).textContent.trim() || id,
+                selected:selected === id, subtitle:tr(hiddenActions.indexOf(id) < 0 ? 'yes' : 'no')});
+        });
+        if (!items.length) return;
+        var controller = Lampa.Controller && Lampa.Controller.enabled().name;
+        function back() { if (controller) Lampa.Controller.toggle(controller); }
+        Lampa.Select.show({title:tr('menu_config'), items:items, onBack:back, onSelect:function (item) {
+            if (state.destroyed || actions.indexOf(item.id) < 0) return;
+            back();
+            var next = hiddenActions.slice(), index = next.indexOf(item.id);
+            if (index < 0) next.push(item.id);
+            else next.splice(index,1);
+            Lampa.Storage.set('atvp_hidden_menu',next);
+            hiddenActions = next;
+            updateNav(false);
+            appearance(prefs.theme_enabled);
+            menuConfig(tr,item.id);
+        }});
+    }
     function navFocus() {
         if (!state.nav) return;
         var buttons = state.nav.children;
@@ -23,7 +69,7 @@
         ['main','movie','tv'].forEach(function (action) {
             var selector = '.menu__item[data-action="' + action + '"]';
             var source = document.querySelector(selector);
-            if (!source) return;
+            if (!source || source.classList.contains('atvp-menu-hidden')) return;
             var button = make('div','head__action selector atvp-nav-item');
             button.textContent = (source.querySelector('.menu__text') || source).textContent.trim();
             button.setAttribute('role','button');
@@ -47,6 +93,8 @@
     function appearance(on) {
         var body = document.body;
         body.classList.toggle('atvp-ui',on);
+        body.classList.toggle('atvp-dim',!!(on && prefs.dim_backdrop));
+        applySidebar(on);
         body.classList.toggle('atvp-light',on && !!state.light);
         body.classList.toggle('atvp-hide-shots', !!(on && prefs.hide_shots &&
             !(compat && compat.hasNoShots && compat.hasNoShots())));
@@ -141,6 +189,10 @@
                     var value = app.Storage.get('atvp_' + opt[0],opt[1] === false ? 'false' : opt[1]);
                     prefs[opt[0]] = preference(opt,value);
                 });
+                var hidden = app.Storage.get('atvp_hidden_menu',[]);
+                hiddenActions = Array.isArray(hidden) ? hidden.filter(function (id) {
+                    return typeof id === 'string' && id !== 'main' && id !== 'settings';
+                }) : [];
                 state.storage = app.Storage;
                 appearance(prefs.theme_enabled);
             } catch (ignore) { /* retry when Lampa is ready */ }
@@ -153,8 +205,12 @@
         if (!bridge || bridge.api !== api) {
             bridge = { api: api, fields: [], component: 'interface' };
             var lang = app.Lang;
-            var hint = {hero_enabled:'summary',perf_mode:'device',ratings_enabled:'scores',ratings_config:'sources'};
+            var hint = {menu_config:'menuHint',dim_backdrop:'dimHint',hero_enabled:'summary',perf_mode:'device',ratings_enabled:'scores',ratings_config:'sources'};
             var labels = {
+                menu_config: ['Боковое меню','Sidebar','Бічне меню','Бакавое меню'],
+                menuHint: ['Выберите видимые разделы меню','Choose which menu items to show','Виберіть видимі розділи меню','Выберыце бачныя раздзелы меню'],
+                dim_backdrop: ['Приглушить фон','Dim backdrops','Приглушити фон','Прыцьміць фон'],
+                dimHint: ['Снижает яркость баннера и фона карточки ночью','Darken the banner and detail backdrop at night','Зменшує яскравість банера й фону картки вночі','Зніжае яркасць банера і фону карткі ўначы'],
                 freeKey: ['Бесплатный ключ или ссылка с apikey=', 'Free key or link with apikey=', 'Безкоштовний ключ або посилання з apikey=', 'Бясплатны ключ або спасылка з apikey='],
                 example: ['Пример','Example','Приклад','Прыклад'],
                 sources: ['Выберите источники и вставьте бесплатный ключ OMDb или MDBList','Choose sources and paste a free OMDb or MDBList key','Виберіть джерела та вставте безкоштовний ключ OMDb або MDBList','Выберыце крыніцы і ўстаўце бясплатны ключ OMDb або MDBList'],
@@ -206,14 +262,15 @@
             }
             options.forEach(function (opt) {
                 var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
-                if (key === 'ratings_config') param.type = 'button';
+                if (key === 'ratings_config' || key === 'menu_config') param.type = 'button';
                 if (opt[2]) {
                     param.values = {};
                     opt[2].forEach(function (v) { param.values[v] = tr(v); });
                 }
                 var item = {component:bridge.component,param:param,field:{name:tr(key)},onChange:function (v) {
                     if (!bridge.apply) return;
-                    if (key === 'ratings_config') bridge.menu(tr);
+                    if (key === 'menu_config') bridge.sidebar(tr);
+                    else if (key === 'ratings_config') bridge.menu(tr);
                     else bridge.apply(key,v);
                 }};
                 if (hint[key]) item.field.description = tr(hint[key]);
@@ -254,6 +311,7 @@
                 bridge.listener = listener;
             } catch (ignore) {}
         }
+        bridge.sidebar = menuConfig;
         bridge.menu = ratingMenu;
         bridge.apply = applyOption;
         state.settings = bridge;
@@ -261,7 +319,7 @@
     function releaseSettings() {
         var bridge = state.settings;
         if (!bridge || bridge.apply !== applyOption) return;
-        bridge.menu = bridge.apply = null;
+        bridge.sidebar = bridge.menu = bridge.apply = null;
         if (bridge.listener) {
             try { bridge.listener.remove('change',bridge.translate); } catch (ignore) {}
             bridge.listener = null;
@@ -294,6 +352,7 @@
     function hookLampa() {
         registerSettings();
         if (!prefs.theme_enabled) return;
+        if (hiddenActions.length) applySidebar(true);
         if (prefs.top_nav && !state.nav) updateNav(true);
         bindHeroInput(state.heroEnabled);
         var jq = jquery();
