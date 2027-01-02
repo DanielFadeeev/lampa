@@ -81,7 +81,7 @@
         }
         return null;
     }
-    // The two on-screen buffers count towards the four-frame memory limit.
+    // The two on-screen buffers count towards the six-frame memory limit.
     function rememberFrame(url, image, prefetched) {
         if (state.light) return;
         for (var i = state.frames.length - 1; i >= 0; i--) {
@@ -430,15 +430,43 @@
                 if (saved && saved.percent) t = saved;
             }
         } catch (ignore) {}
-        var duration = Number(t.duration) || (data.original_name ? 0 : Number(data.runtime) * 60);
+        var series = isSeries(data,card);
+        var episode = '', lang = words();
+        if (series) {
+            var last;
+            try {
+                var history = Lampa.Storage.get('online_watched_last','{}');
+                if (typeof history === 'string') history = JSON.parse(history);
+                var name = data.original_name || data.original_title || data.name;
+                last = history && ((name && Lampa.Utils && Lampa.Utils.hash && history[Lampa.Utils.hash(name)]) || history[data.id]);
+            } catch (ignoreHistory) {}
+            if (!last || !last.episode) {
+                try {
+                    var list = api && api.watched && api.watched(data,true);
+                    if (list && list.length) last = list[list.length - 1];
+                } catch (ignoreWatched) {}
+            }
+            if (last) {
+                var season = Number(last.season || last.season_number);
+                var number = Number(last.episode || last.ep || last.episode_number);
+                if (number > 0 && isFinite(number)) {
+                    if (season > 0 && isFinite(season)) episode = lang.season.replace('%',season) + (lang === WORDS.en ? ' ' : ', ');
+                    episode += lang.episode.replace('%',number);
+                    if (!t.percent && last.view) t = last.view;
+                }
+            }
+        }
+        var duration = Number(t.duration) || (series ? 0 : Number(data.runtime) * 60);
         var percent = Number(t.percent) || (duration && t.time * 100 / duration) ||
             (nativeBar && /%$/.test(nativeBar.style.width) && parseFloat(nativeBar.style.width));
-        row.parentNode.classList.toggle('atvp-with-progress',!!(percent > 0 && percent < 100));
-        row.hidden = !(percent > 0 && percent < 100);
+        var partial = percent > 0 && percent < 100;
+        row.hidden = !partial && !episode;
+        row.firstChild.hidden = !partial;
         if (row.hidden) return;
         row.firstChild.firstChild.style.width = percent + '%';
         var left = Math.ceil((duration - (Number(t.time) || duration * percent / 100)) / 60);
-        setText(row.lastChild,left > 0 && isFinite(left) ? words().left.replace('%',left) : '');
+        var remaining = partial && left > 0 && isFinite(left) ? lang.left.replace('%',left) : '';
+        setText(row.lastChild,episode + (episode && remaining ? ' · ' : '') + remaining);
     }
     function updateHero(card) {
         state.focusTimer = 0;

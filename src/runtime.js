@@ -1,5 +1,5 @@
 /*
- * Горизонт (Horizon) theme for Lampa 1.7.2 — Android TV / low-paint edition.
+ * Горизонт (Horizon) theme for Lampa 1.7.3 — Android TV / low-paint edition.
  * Optional rating sources use user-provided keys. No telemetry. No Shots compatibility
  * patches PlayerPanel.render/init only for the recognized recursive wrapper.
  * DOM references: yumata/lampa-source components/full/start.js,
@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '1.7.2';
+    var VERSION = '1.7.3';
     var STYLE_ID = 'apple-tv-plus-ui-style';
     var PERF_KEY = 'atvp_perf_mode';
     var HERO_KEY = 'atvp_hero_enabled';
@@ -39,6 +39,7 @@
         refreshTimer: 0, focusTimer: 0, imageTimer: 0, bootstrapTimer: 0, keyTimer: 0, rowTimer: 0,
         coverID: null, nextTimer: 0, nextImages: [], nav: null,
         pendingTimer: 0, warmImages: [], alignTimer: 0, frame: 0, bootstrapAttempts: 0, mount: null,
+        lastActivityRoot: null, observedActivities: null,
         mountObserver: null, activityObserver: null, homeObserver: null, cardObserver: null,
         homeObserverRoot: null, homeObserverMode: '', rowBodies: nodeSet(), rowCount: 0,
         homeBootstrapTimer: 0, jqueryBound: false, jquery: null, boundCards: [], boundCardSet: nodeSet(),
@@ -49,10 +50,10 @@
     var css = /* ATVP_THEME_CSS */ "";
 
     var WORDS = {
-        ru: { left: 'Осталось % мин', ends: 'до', movie: 'Фильм', tv: 'Сериал' },
-        uk: { left: 'Залишилось % хв', ends: 'до', movie: 'Фільм', tv: 'Серіал' },
-        be: { left: 'Засталося % хв', ends: 'да', movie: 'Фільм', tv: 'Серыял' },
-        en: { left: '% min left', ends: 'ends', movie: 'Movie', tv: 'Series' }
+        ru: { season: '% сезон', episode: '% серия', left: 'Осталось % мин', ends: 'до', movie: 'Фильм', tv: 'Сериал' },
+        uk: { season: '% сезон', episode: '% серія', left: 'Залишилось % хв', ends: 'до', movie: 'Фільм', tv: 'Серіал' },
+        be: { season: '% сезон', episode: '% серыя', left: 'Засталося % хв', ends: 'да', movie: 'Фільм', tv: 'Серыял' },
+        en: { season: 'S%', episode: 'E%', left: '% min left', ends: 'ends', movie: 'Movie', tv: 'Series' }
     };
     var SVG_NS = 'http://www.w3.org/2000/svg';
     var STAR_PATH = 'M12 2.6l2.83 6.08 6.67.78-4.93 4.56 1.31 6.58L12 17.3l-5.88 3.3 1.31-6.58L2.5 9.46l6.67-.78z';
@@ -98,7 +99,7 @@
         var code = 'ru';
         // Read-only lookup of the interface language.
         try { code = String((window.Lampa && Lampa.Storage && Lampa.Storage.get('language', 'ru')) || 'ru'); } catch (ignore) { /* default */ }
-        return WORDS[code] || WORDS.ru;
+        return WORDS[code] || WORDS.en;
     }
     function activeActivity() {
         try {
@@ -216,6 +217,7 @@
             }
         }
         state.lastWasMain = !!active && active.component === 'main';
+        if (active && active.component !== 'full') state.lastActivityRoot = state.lastWasMain ? null : root;
         if (state.fullRoot && (!active || !root || active.component !== 'full' || state.fullRoot !== root)) {
             finishEntry();
             stopWarmup();
@@ -323,7 +325,7 @@
             disconnectCard();
             disconnectHome();
             [state.mountObserver, state.activityObserver].forEach(function (observer) { if (observer) observer.disconnect(); });
-            state.mount = null;
+            state.observedActivities = state.mount = null;
         }
         else {
             state.currentCard = null;
@@ -359,7 +361,7 @@
             cached[j].classList.remove('atvp-full');
             cached[j].classList.remove('atvp-leaving');
         }
-        state.fullRoot = state.mount = null;
+        state.lastActivityRoot = state.observedActivities = state.fullRoot = state.mount = null;
         bindHeroInput(false);
         if (state.jquery && state.jqueryBound) state.jquery(document).off('hover:focus.atvp hover:hover.atvp', '.card', focusEvent);
         state.jqueryBound = false;

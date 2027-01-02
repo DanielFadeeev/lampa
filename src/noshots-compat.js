@@ -64,10 +64,11 @@
         selectHook = {api:api, original:original, show:show};
         api.show = show;
     }
-    var controls = [], menuWatch;
+    var controls = [], menuWatch, observedLists = [];
     function watchMenu(hide) {
-        if (menuWatch) menuWatch.disconnect();
         if (!hide || !window.MutationObserver || !window.document) {
+            if (menuWatch) menuWatch.disconnect();
+            observedLists = [];
             menuWatch = null;
             return;
         }
@@ -75,6 +76,9 @@
             if (!state.destroyed && document.body.classList.contains('atvp-hide-shots')) state.markControl(true);
         });
         var lists = document.querySelectorAll('.menu__list');
+        if (lists.length === observedLists.length && observedLists.every(function (list,i) { return list === lists[i]; })) return;
+        menuWatch.disconnect();
+        observedLists = Array.prototype.slice.call(lists);
         for (var i = 0; i < lists.length; i++) menuWatch.observe(lists[i],{childList:true});
     }
     function restoreControl(node) {
@@ -87,6 +91,7 @@
     state.markControl = function (hide) {
         updateSelect(hide);
         watchMenu(hide);
+        if (!hide && !controls.length) return;
         var next = [];
         if (hide && window.document) {
             var nodes = document.querySelectorAll('.menu__item, .player-panel [data-controller="player_panel"]');
@@ -94,7 +99,7 @@
                 var node = nodes[i];
                 if (node.classList.contains('menu__item')) {
                     if (node.getAttribute('data-action') !== 'shots' && node.getAttribute('data-component') !== 'shots' &&
-                        !/^\s*shots\s*$/i.test((node.querySelector('.menu__text') || node).textContent)) continue;
+                        !/^\s*shots(?:$|[\s:—–(-])/i.test((node.querySelector('.menu__text') || node).textContent)) continue;
                 } else if (!node.querySelector('svg circle[fill="#FF0707"], svg circle[fill="#ff0707"]')) continue;
                 next.push(node);
                 node.classList.add('atvp-shots-control');

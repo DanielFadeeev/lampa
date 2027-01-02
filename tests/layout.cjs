@@ -30,7 +30,7 @@ async function checkSeam(page,y,width) {
     </div></div>`);
    await page.evaluate(()=>{
     const root=document.querySelector('.activity');
-    document.querySelector('.card').card_data={title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
+    document.querySelector('.card').card_data={timeline:{percent:50,duration:3600},title:'Приключения на краю Вселенной '.repeat(6),overview:'Далеко за горизонтом '.repeat(22),genres:['Фантастика'.repeat(24)],vote_average:8.2};
     window.active={component:'main',activity:{render:()=>root}};
     window.Lampa={Activity:{active:()=>window.active},Storage:{get:(k,d)=>d},SettingsApi:{addParam:f=>{if(f.param.name==="atvp_hero_enabled")window.field=f;else if(f.param.name==="atvp_perf_mode")window.perf=f;else (window.opts=window.opts||{})[f.param.name]=f}}};
    });
@@ -58,7 +58,7 @@ async function checkSeam(page,y,width) {
      const box=s=>document.querySelector(s).getBoundingClientRect();
      const hero=box('.atvp-hero'), head=box('.head'), list=box('.atvp-main-scroll');
      const lines=['eyebrow','title','meta','overview'].map(k=>box('.atvp-hero__'+k));
-     return {head:head.bottom,top:hero.top,end:hero.bottom,first:lines[0].top,last:lines[3].bottom,
+     return {head:head.bottom,top:hero.top,end:hero.bottom,first:lines[0].top,last:box('.atvp-progress').bottom,
       list:list.top,card:box('.card').top,ordered:lines.every((b,i)=>b.height>0&&(!i||b.top>=lines[i-1].bottom-.1)),
       rating:box('.atvp-hero__rating').bottom<=lines[2].bottom+.1,
       text:lines.every(b=>b.left>=innerWidth*.03&&b.right<=innerWidth*.97)};
@@ -270,7 +270,7 @@ async function checkSeam(page,y,width) {
     watched.className='card-watched';
     watched.innerHTML='<div class="card-watched__item"><span>Episode 12</span><div class="time-line"><div></div></div></div><div class="card-watched__item">Next</div>';
     card.querySelector('.card__view').appendChild(watched);
-    if(watched.querySelector('span').offsetHeight||box('.time-line').right>v.left||box('.time-line').height!==3||watched.lastChild.offsetHeight||Math.abs(box('.card-watched').bottom-poster.bottom)>1)throw Error('Episode progress');
+    if(watched.querySelector('span').offsetHeight||box('.time-line').top<v.bottom||box('.time-line').width<poster.width*.75||box('.time-line').height!==3||watched.lastChild.offsetHeight||Math.abs(box('.card-watched').bottom-poster.bottom)>1)throw Error('Episode progress');
     const row=document.createElement('div');
     row.className='torrent-item';
     const trackers=Array.from({length:7},(_,i)=>'tracker-'+i+'.long-example-domain.org').join(', ');
@@ -322,6 +322,35 @@ async function checkSeam(page,y,width) {
     window.opts.atvp_dim_backdrop.onChange(true);
     sample.style.transition='none';
     if(getComputedStyle(sample).opacity!=='0.54')throw Error('Detail dim');
+    if(innerWidth>=790){
+     const preview=document.createElement('div');
+     preview.className='atvp-preview';
+     preview.innerHTML='<img class="atvp-preview__wide">';
+     full.appendChild(preview);
+     const bridge=preview.firstChild;
+     if(getComputedStyle(bridge).opacity!=='0.54')throw Error('Preview flash');
+     bridge.className='atvp-bridge';
+     full.insertBefore(bridge,sample);preview.remove();
+     sample.style.removeProperty('transition');
+     sample.classList.add('atvp-pending');
+     if(getComputedStyle(bridge).opacity!=='0.54'||getComputedStyle(sample).opacity!=='0')throw Error('Bridge flash');
+     sample.classList.remove('atvp-pending');
+     bridge.classList.add('atvp-releasing');
+     const animations=[...sample.getAnimations(),...bridge.getAnimations()].filter(a=>a.transitionProperty==='opacity');
+     if(animations.length!==2)throw Error('Expected synchronized fades '+animations.length);
+     for(const time of [0,80,160,240,320]){
+      for(const a of animations){a.pause();a.currentTime=time}
+      const bg=Number(getComputedStyle(sample).opacity),old=Number(getComputedStyle(bridge).opacity);
+      if(Math.abs(bg+old-.54)>.001||bg+(1-bg)*old>.541)throw Error('Dim flash');
+     }
+     for(const a of animations)a.finish();
+     for(const cls of ['atvp-light','no--animation']){
+      document.body.classList.add(cls);
+      if([bridge,sample].some(n=>getComputedStyle(n).transitionDuration!=='0s'))throw Error(cls);
+      document.body.classList.remove(cls);
+     }
+     bridge.remove();
+    }
     window.opts.atvp_dim_backdrop.onChange(false);
     sample.remove();
     window.opts.atvp_ratings_enabled.onChange(true);

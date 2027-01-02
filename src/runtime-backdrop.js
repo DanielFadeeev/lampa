@@ -92,9 +92,10 @@
             window.clearTimeout(state.pendingTimer);
             state.pendingTimer = 0;
             state.bridgeObserver.disconnect();
+            if (state.bridge) state.bridge.classList.add('atvp-releasing');
             bg.classList.remove('atvp-pending');
             state.pendingBg = null;
-            if (state.bridge && !state.light) state.bridgeTimer = window.setTimeout(releaseBridge, 350);
+            if (state.bridge && !state.light && !document.body.classList.contains('no--animation')) state.bridgeTimer = window.setTimeout(releaseBridge, 350);
             else releaseBridge();
         }
         function check() {
@@ -173,9 +174,11 @@
         var target = active.card || {};
         var id = active.id || target.id;
         if (!state.fullRoot || state.preview || target.adult || target.blocked) return;
-        var card = state.currentCard;
+        var previous = state.lastActivityRoot;
+        var card = previous ? previous.querySelector('.card.focus') : state.currentCard;
         if (!id || !card || ((target.title || target.name) && (target.title || target.name) !== (cardData(card).title || cardData(card).name)) || String(cardData(card).id) !== String(id)) {
-            var cards = state.root && id ? state.root.querySelectorAll('.card') : [];
+            var sourceRoot = previous || state.root;
+            var cards = sourceRoot && id ? sourceRoot.querySelectorAll('.card') : [];
             card = null;
             for (var i = 0; i < cards.length; i++) {
                 var candidate = cardData(cards[i]);
@@ -199,7 +202,7 @@
             image.alt = '';
             image.src = source.currentSrc || source.src;
             panel.appendChild(image);
-        }
+        } else if (previous) return;
         var copy = make('div', 'atvp-preview__copy');
         var year = String(data.release_date || data.first_air_date || data.year || '').slice(0,4);
         var genres = genreNames(data, card ? isSeries(data, card) : !!data.first_air_date);

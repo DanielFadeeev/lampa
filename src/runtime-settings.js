@@ -10,21 +10,25 @@
         return node.getAttribute('data-action') || node.getAttribute('data-component');
     }
     function cleanSplits(on) {
-        var lists = document.querySelectorAll('.menu__list');
-        for (var i = 0; i < lists.length; i++) {
+        function visible(node) {
+            return !node.hidden && node.style.display !== 'none' &&
+                !node.classList.contains('atvp-menu-hidden') && !node.classList.contains('atvp-shots-control');
+        }
+        var groups = document.querySelectorAll('.menu__list, .menu, .menu__case');
+        for (var i = 0; i < groups.length; i++) {
             var seen = false, pending = null;
-            for (var node = lists[i].firstElementChild; node; node = node.nextElementSibling) {
-                var classes = node.classList;
-                if (classes.contains('menu__split')) {
-                    classes.toggle('atvp-menu-hidden',on);
-                    if (seen && !pending) pending = node;
-                } else if (classes.contains('menu__item') && !classes.contains('atvp-menu-hidden') &&
-                    !classes.contains('atvp-shots-control') && !node.hidden && node.style.display !== 'none') {
+            for (var node = groups[i].firstElementChild; node; node = node.nextElementSibling) {
+                if (node.classList.contains('menu__split')) {
+                    if (on && seen && !pending) pending = node;
+                    else node.classList.toggle('atvp-menu-hidden',on);
+                } else if (on && visible(node) && (node.classList.contains('menu__item') ||
+                    Array.prototype.some.call(node.querySelectorAll('.menu__item'),visible))) {
                     if (pending) pending.classList.remove('atvp-menu-hidden');
                     pending = null;
                     seen = true;
                 }
             }
+            if (pending) pending.classList.add('atvp-menu-hidden');
         }
     }
     function sidebarItems() {
@@ -291,6 +295,20 @@
                     bridge.component = 'atvp_horizon';
                 } catch (ignore) {}
             }
+            function renderHint(item, row) {
+                row = row || document.querySelector('.settings-param[data-name="' + item.param.name + '"]');
+                if (!row) return;
+                var text = item.field.description || '';
+                var node = row.querySelector('.settings-param__descr');
+                if (!node && text) {
+                    node = make('div','settings-param__descr');
+                    row.appendChild(node);
+                }
+                if (node) {
+                    setText(node,text);
+                    node.hidden = !text;
+                }
+            }
             var lastHints;
             bridge.syncHints = function () {
                 var shots = !!(compat && compat.hasNoShots && compat.hasNoShots());
@@ -304,6 +322,7 @@
                     var key = field.param.name.slice(5);
                     if (key === 'hide_shots' || key === 'ratings_enabled') {
                         field.field.description = hint[key] ? tr(hint[key]) : '';
+                        renderHint(field);
                     }
                 });
             };
@@ -341,9 +360,8 @@
                     var row = document.querySelector('.settings-param[data-name="' + param.name + '"]');
                     if (!row) return;
                     var name = row.querySelector('.settings-param__name');
-                    var description = row.querySelector('.settings-param__descr');
+                    renderHint(item,row);
                     if (name) name.textContent = item.field.name;
-                    if (description && item.field.description) description.textContent = item.field.description;
                     if (param.values) {
                         var value = row.querySelector('.settings-param__value');
                         var selected = key === 'perf_mode' ? state.perfMode : prefs[key];

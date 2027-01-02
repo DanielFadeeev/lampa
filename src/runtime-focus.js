@@ -149,6 +149,10 @@
             // Direct activity additions/removals, not every descendant class.
             state.mountObserver.observe(mount, { childList: true });
         }
+        var activities = mount.querySelectorAll('.activity');
+        if (state.observedActivities && activities.length === state.observedActivities.length &&
+            state.observedActivities.every(function (node,i) { return node === activities[i]; })) return;
+        state.observedActivities = Array.prototype.slice.call(activities);
         if (state.activityObserver) state.activityObserver.disconnect();
         else state.activityObserver = new MutationObserver(function (records) {
             // Hand off the existing image in the same microtask as the native body.
@@ -164,6 +168,5 @@
                 return before !== after;
             })) navigationChange();
         });
-        var activities = mount.querySelectorAll('.activity');
         for (var i = 0; i < activities.length; i++) state.activityObserver.observe(activities[i], { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     }

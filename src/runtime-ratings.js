@@ -95,7 +95,7 @@
             return !!(plugins && plugins.get && plugins.get().some(function (p) {
                 if (!p || (p.status !== undefined && Number(p.status) !== 1)) return false;
                 var url = typeof p === 'string' ? p : p.url;
-                return /(?:^|\/)(?:avgrating|ratings?|omdb|mdblist|kp_rating)[^/]*\.js$/i.test(String(url || '').split(/[?#]/)[0]);
+                return /(?:^|\/)(?:avgrating|kp_rating|cub_rating|omdb|mdblist|ratings?)(?:[._-](?:min|v?\d[\d.]*))?\.js$/i.test(String(url || '').split(/[?#]/)[0]);
             }));
         } catch (ignore) { return false; }
     }

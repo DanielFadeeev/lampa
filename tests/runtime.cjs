@@ -73,6 +73,57 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
 
 
 (async () => {
+    for(const [lang,label] of [['ru','2 сезон, 5 серия · Осталось 29 мин'],['uk','2 сезон, 5 серія · Залишилось 29 хв'],
+        ['be','2 сезон, 5 серыя · Засталося 29 хв'],['en','S2 E5 · 29 min left'],['fr','S2 E5 · 29 min left']]){
+        const g=setup(1280);
+        Object.assign(g.storage,{language:lang,online_watched_last:{abc:{season:2,episode:5}},atvp_hide_shots:true});
+        g.w.Lampa.Utils={hash:()=> 'abc'};
+        const series=g.card({id:3,original_name:'Series',name:'Series',timeline:{duration:3480,percent:50}});
+        g.mainActivity([{title:'Test',cards:[series]}]);
+        const split='<div class="menu__split"></div>';
+        const group=id=>'<div class="menu__case"><ul class="menu__list"><li class="menu__item" data-action="'+id+'">'+id+'</li></ul></div>';
+        g.d.body.insertAdjacentHTML('beforeend','<div class="menu">'+split+group('main')+split+group('hidden')+split+group('settings')+split+'</div>');
+        g.storage.atvp_hidden_menu=['hidden'];
+        let disconnects=0;
+        const proto=g.w.MutationObserver.prototype, disconnect=proto.disconnect;
+        proto.disconnect=function(){disconnects++;return disconnect.call(this)};
+        g.load();await sleep(100);
+        const ui=g.w.__apple_tv_plus_ui;
+        const visible=()=>g.d.querySelectorAll('.menu__split:not(.atvp-menu-hidden)').length;
+        assert.equal(visible(),1);
+        const before=disconnects;
+        g.w.__atvp_noshots_compat.markControl(true);
+        assert.equal(disconnects,before);
+        let activityDisconnects=0;
+        ui.activityObserver.disconnect=function(){activityDisconnects++;disconnect.call(this)};
+        ui.refresh();ui.refresh();assert.equal(activityDisconnects,0);
+        assert.equal(g.d.querySelector('.atvp-remaining').textContent,label);
+        if(lang==='fr'){
+            g.storage.online_watched_last={};
+            g.w.Lampa.Timeline={watched:()=>[{ep:5,view:{percent:40}}]};
+            series.card_data.timeline={percent:40};
+            g.focus(series);await sleep(100);
+            assert.equal(g.d.querySelector('.atvp-remaining').textContent,'E5');
+        }
+        g.fields[2].onChange(false);assert.equal(visible(),4);
+        ui.destroy();g.w.close();
+    }
+    for(const loaded of [true,false]){
+        const g=setup(1280);
+        const el=g.activity('category_full',''),c=g.card(movie(76),{dim:loaded?[300,450]:[0,0]});
+        c.classList.add('focus');el.appendChild(c);
+        const img=c.querySelector('img');
+
+        g.activities.current={component:'category_full',el};
+        g.load();await sleep(90);
+        const ui=g.w.__apple_tv_plus_ui,full=g.activity('full','<div class="activity__body"></div>');
+        full.classList.add('activity--load');
+        g.activities.current={component:'full',el:full,id:76,card:c.card_data};
+        ui.refresh();await sleep(70);
+        if(loaded)assert.equal(full.querySelector('.atvp-preview__poster').src,img.src);
+        else assert.ok(!full.querySelector('.atvp-preview'));
+        ui.destroy();assert.equal(ui.lastActivityRoot,null);g.w.close();
+    }
     for(const [language,left,end] of [['ru','Осталось 34 мин','до'],['en','34 min left','ends'],['uk','Залишилось 34 хв','до'],['be','Засталося 34 хв','да']]){
         const g=setup(1280),w=g.w;
         Object.assign(g.storage,{language,atvp_top_nav:true});
@@ -132,9 +183,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.lampa_omdb_plugin_loaded=true;
         toggle(true);assert.equal(calls.length,0);assert.equal(el.innerHTML,original);
         g.w.lampa_omdb_plugin_loaded=false;
-        g.w.Lampa.Plugins={get:()=>[{url:'https://example.org/kp_rating_extra.js?v=2',status:'1'}]};
+        g.w.Lampa.Plugins={get:()=>[{url:'https://example.org/kp_rating.min.js?v=2',status:'1'}]};
         toggle(true);assert.equal(calls.length,0);assert.equal(el.innerHTML,original);
-        g.w.Lampa.Plugins.get=()=>[{url:'omdb.js',status:0},{url:'apple.js?url=/ratings.js'},{url:'horizon.js'}];
+        g.w.Lampa.Plugins.get=()=>[{url:'rating_filter.js'},{url:'kp_rating_extra.js'},{url:'omdb.js',status:0},{url:'apple.js?url=/ratings.js'},{url:'horizon.js'}];
         toggle(true);
         const average=()=>el.querySelector('.atvp-rating-mean').textContent;
         assert.equal(average(),'~ 8.2');
@@ -343,6 +394,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
     await sleep(20);
     assert.ok(nativeBg.classList.contains('atvp-pending'));
     decoded();await sleep(20);
+    assert.ok(full.querySelector('.atvp-bridge.atvp-releasing'));
     assert.equal(t.w.__apple_tv_plus_ui.pendingTimer,0);
     assert.ok(!nativeBg.classList.contains('atvp-pending'));
     await sleep(360);
@@ -480,7 +532,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.7.2','1.7.3'));await sleep(100);
+    t.w.eval(code.replaceAll('1.7.3','1.7.4'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,12);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -723,7 +775,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const button=g.d.createElement('button');button.className='shots-view-button';
         const list=g.d.createElement('div');list.className='menu__list';g.d.body.appendChild(list);
         shots.onChange(false);shots.onChange(true);
-        list.innerHTML='<div class="menu__item selector"><i>⚡</i><span class="menu__text">Shots</span></div>';
+        list.innerHTML='<div class="menu__item selector"><i>⚡</i><span class="menu__text">Shots — Смотреть нарезки</span></div>';
         await sleep(10);
         assert.ok(list.firstChild.matches('.atvp-shots-control:not(.selector)'));
         list.insertAdjacentHTML('afterbegin','<div class="menu__split"></div><div class="menu__item selector" data-component="addon">Extra</div><div class="menu__split"></div><div class="menu__split"></div>');
@@ -749,6 +801,8 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
         g.d.body.insertAdjacentHTML('beforeend','<div data-component="atvp_horizon"><span class="settings-folder__name"></span></div><div class="settings-param" data-name="atvp_palette"><span class="settings-param__name"></span><span class="settings-param__value"></span></div>');
+        g.d.body.insertAdjacentHTML('beforeend','<div class="settings-param" data-name="atvp_hide_shots"></div><div class="settings-param" data-name="atvp_ratings_enabled"></div>');
+        const help=key=>g.d.querySelector('[data-name="atvp_'+key+'"] .settings-param__descr').textContent;
         for(language of ['ru','en','uk','be']){
 
             change({name:'language',value:language});
@@ -765,10 +819,14 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
             g.w.Lampa.Plugins.get=()=>['noshots.js','avgrating.js'];
             change({name:'language'});
             assert.ok(dict.atvp_managedShots[language] && dict.atvp_managedRatings[language]);
+            assert.equal(help('hide_shots'),dict.atvp_managedShots[language]);
+            assert.equal(help('ratings_enabled'),dict.atvp_managedRatings[language]);
             assert.equal(g.fields[7].field.description,dict.atvp_managedShots[language]);
             assert.equal(g.fields[8].field.description,dict.atvp_managedRatings[language]);
             g.w.Lampa.Plugins.get=()=>[];
             change({name:'language'});
+            assert.equal(help('hide_shots'),'');
+            assert.equal(help('ratings_enabled'),dict.atvp_scores[language]);
             assert.equal(g.fields[7].field.description,'');
             assert.equal(g.fields[9].field.description,dict.atvp_sources[language]);
             for(const [i,key,hint] of [[10,'menu_config','menuHint'],[11,'dim_backdrop','dimHint']]){

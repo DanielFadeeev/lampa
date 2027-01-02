@@ -6,7 +6,7 @@
 
 Быстрая минималистичная тема для Lampa на Smart TV.<br>Работает и на телевизорах с небольшим объёмом памяти.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.2"><img alt="v1.7.2" src="https://img.shields.io/badge/v1.7.2-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.3"><img alt="v1.7.3" src="https://img.shields.io/badge/v1.7.3-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -31,7 +31,7 @@ https://danielfadeeev.github.io/lampa/apple.js
 
 ## Что уже встроено
 
-- **Главная.** Hero показывает кадр и прогресс из истории Lampa. Если известна длительность, рядом видно, сколько минут осталось. На постере вместо обрезанных подписей остаётся тонкая полоса.
+- **Главная.** Hero показывает кадр и прогресс из истории Lampa. Для сериалов видны сезон и серия, если они есть в локальной истории. При известной длительности рядом показано, сколько минут осталось. На постере вместо обрезанных подписей остаётся тонкая полоса.
 - **Карточка фильма.** Оценки выровнены в один ряд. Время окончания рассчитано от текущего момента для просмотра фильма целиком. В списке раздач выделены битрейт и размер.
 - **Экран и меню.** Выберите «Графит» или «Чёрный OLED», приглушите фон на ночь, настройте часы в шапке, верхнюю навигацию и боковое меню. Можно скрыть Shots. Если уже работает No Shots, тема уступает ему управление.
 
