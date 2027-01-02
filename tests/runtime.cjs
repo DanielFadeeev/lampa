@@ -80,7 +80,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.activities.current={el,id:21,component:'full',card:movie(21,{imdb_id:'tt0123456'})};
         if(keys)Object.assign(g.storage,{atvp_omdb_key:'test-one',atvp_mdblist_key:'test-two'});
         const original=el.innerHTML;
-        g.w.Lampa.Network={silent:(url,ok)=>calls.push({url,ok})};
+        g.w.Lampa.Network={silent:(url,ok,fail)=>calls.push({url,ok,fail})};
         g.load();await sleep(80);
         assert.equal(el.innerHTML,original);
         assert.equal(calls.length,0);
@@ -96,6 +96,19 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         if(keys){
             assert.ok(calls[0].url.startsWith('https://www.omdbapi.com/'));
             assert.ok(calls[1].url.startsWith('https://api.mdblist.com/'));
+            calls[0].ok({Response:'False',Error:'Invalid API key!'});
+            calls[1].fail({status:0});
+            toggle(true);
+            assert.equal(calls.length,2);
+            const clock=g.w.Date.now;
+            g.w.Date.now=()=>clock()+121000;
+            toggle(true);
+            assert.equal(calls.length,3);
+            calls[2].fail({status:401});
+            toggle(true);
+            assert.equal(calls.length,3);
+            g.w.Date.now=clock;
+            toggle(false); calls.length=0; toggle(true);
             calls[0].ok({imdbRating:'8.0',Metascore:'75',Ratings:[{Source:'Rotten Tomatoes',Value:'90%'}]});
             calls[1].ok({ratings:[{source:'letterboxd',value:4},{source:'trakt',score:80}]});
             assert.equal(average(),'~ 8.1');
@@ -133,7 +146,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(item('rt').subtitle,'Вкл.');
         if(!keys)assert.equal(item('trakt').subtitle,'Вкл. · нужен MDBList');
         const paste=(id,url)=>{
-            g.w.Lampa.Input.edit=(_,save)=>save(url);
+            g.w.Lampa.Input.edit=(input,save)=>{assert.match(input.desc,/apikey=/);assert.match(input.placeholder,/a1b2c3d4/);save(url)};
             menu.onSelect(item(id));
         };
         paste('omdb',' http://www.omdbapi.com/?i=tt123&apikey=abc%2D123&plot=full ');
@@ -416,7 +429,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.6.5','1.6.6'));await sleep(100);
+    t.w.eval(code.replaceAll('1.6.6','1.6.7'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,10);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -674,7 +687,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(!!ui.nextImages.length,mode==='standard');
         assert.equal(g.fields[3].param.values.graphite,label);
         g.d.body.insertAdjacentHTML('beforeend','<div data-component="atvp_horizon"><span class="settings-folder__name"></span></div><div class="settings-param" data-name="atvp_palette"><span class="settings-param__name"></span><span class="settings-param__value"></span></div>');
-        for(language of ['ru','en','uk']){
+        for(language of ['ru','en','uk','be']){
 
             change({name:'language',value:language});
             assert.equal(g.d.querySelector('.settings-folder__name').textContent,dict.atvp_horizon[language]);
@@ -685,6 +698,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
                     assert.ok(text && !/#\{|atvp_|undefined|NaN/.test(text));
                 }
             }
+            assert.ok(g.fields[8].field.description && g.fields[9].field.description);
+            assert.equal(g.fields[8].field.description,dict.atvp_scores[language]);
+            assert.equal(g.fields[9].field.description,dict.atvp_sources[language]);
             assert.equal(section.name,dict.atvp_horizon[language]);
             assert.equal(g.fields[0].field.name,dict.atvp_hero_enabled[language]);
             assert.equal(g.fields[0].field.description,dict.atvp_summary[language]);

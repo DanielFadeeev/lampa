@@ -137,13 +137,13 @@ async function checkSeam(page,y,width) {
        document.body.classList.toggle('no--animation',pref==='native');
        return Array.from(document.querySelectorAll('.card__img,.atvp-hero__art,.atvp-hero__cover'),el=>{
         const c=getComputedStyle(el);
-        return [c.transitionProperty,c.transitionDuration,c.transform];
+        return [c.transitionProperty,c.transitionDuration,c.transform,el.matches('body.atvp-light .atvp-hero__art,body.atvp-light .atvp-hero__cover')];
        });
       },pref);
       assert.equal(styles.length,hero?4:1);
-      for(const [prop,duration,transform] of styles){
+      for(const [prop,duration,transform,lightHero] of styles){
        assert.equal(transform,'none');
-       if(pref==='normal'){assert.equal(prop,'opacity');assert.ok(parseFloat(duration)>0)}
+       if(pref==='normal'&&!lightHero){assert.equal(prop,'opacity');assert.ok(parseFloat(duration)>0)}
        else assert.equal(duration,'0s');
       }
      }
@@ -173,6 +173,13 @@ async function checkSeam(page,y,width) {
     line.parentNode.appendChild(copy);
     for(const palette of ['graphite','oled']){
      set('palette',palette);
+     if(palette==='oled'){
+      for(const cls of ['menu','settings__content','selectbox__content','modal__content','context-menu','card__vote','card__quality','card__type']){
+       const surface=document.createElement('div');surface.className=cls;document.body.appendChild(surface);
+       if(getComputedStyle(surface).backgroundColor!=='rgb(10, 10, 12)')throw Error(cls);
+       surface.remove();
+      }
+     }
      for(const hero of [true,false]){
      window.field.onChange(hero);
      if(!!document.querySelector('.atvp-hero')!==hero)throw Error('Hero state');
@@ -204,6 +211,7 @@ async function checkSeam(page,y,width) {
     window.$=jq;
     set('head_clock',false);set('top_nav',true);
     const nav=document.querySelector('.atvp-nav-item'),before=actions;
+    if(nav.matches('.selector')!==(innerWidth>800)||nav.getAttribute('role')!=='button'||!nav.getAttribute('aria-label'))throw Error('nav focus');
     if(clock.offsetWidth||!nav||!!nav.offsetWidth!==(innerWidth>800))throw Error('Header controls');
     nav.click();nav.dispatchEvent(new Event('hover:enter'));
     if(actions!==before+1)throw Error('Duplicate navigation');
@@ -297,6 +305,11 @@ async function checkSeam(page,y,width) {
     if(!kp || kp.offsetHeight!==full.querySelector('.atvp-rating-imdb').offsetHeight ||
        line.querySelector('.rate--kp').offsetHeight ||
        Math.abs(kp.offsetHeight-line.querySelector('.full-start__rate').offsetHeight)>1)throw Error('KP height');
+    for(const cls of ['full-start__pg','full-start__status']){
+     const badge=document.createElement('div');badge.className=cls;badge.textContent='16+';line.appendChild(badge);
+     if(badge.offsetHeight!==kp.offsetHeight)throw Error('Badge height');
+     badge.remove();
+    }
     const avg=full.querySelector('.atvp-rating-mean');
     if(!avg || avg.textContent!=='~ 8.2' || !avg.offsetWidth)throw Error('Average');
     for(const pill of full.querySelectorAll('.atvp-rating-pill')){

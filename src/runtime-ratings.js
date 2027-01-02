@@ -1,4 +1,9 @@
     var ratingNames = {mean:'~', tmdb:'TMDB', imdb:'IMDb', kp:'KP', rt:'Rotten Tomatoes', mc:'Metacritic', cub:'CUB', letterboxd:'Letterboxd', trakt:'Trakt'};
+    var ratingFailures = {};
+    function resetRatingsCache() {
+        ratingCache = [];
+        ratingFailures = {};
+    }
     var ratingCache = [], ratingView = null;
 
     function ratingOption(id) {
@@ -54,7 +59,7 @@
                         var token = cleanRatingKey(value);
                         if (token === null) return ratingMenu(tr, id);
                         Lampa.Storage.set('atvp_' + id + '_key', token);
-                        ratingCache = [];
+                        resetRatingsCache();
                         clearRatings();
                         refresh();
                     }
@@ -62,7 +67,10 @@
                     ratingMenu(tr, id);
                 }
                 if (ratingNames[id]) save(!ratingOption(id));
-                else Lampa.Input.edit({title:item.title, value:'', free:true, nosave:true, nomic:true, confirmOnly:true}, save);
+                else Lampa.Input.edit({title:item.title,
+                    desc:tr('freeKey') + ' · ' + (id === 'omdb' ? 'omdbapi.com/apikey.aspx' : 'mdblist.com/preferences'),
+                    placeholder:tr('example') + ' ' + (id === 'omdb' ? 'a1b2c3d4' : 'a1b2c3d4e5f6g7h8i9j0k1l2m'),
+                    value:'', free:true, nosave:true, nomic:true, confirmOnly:true}, save);
             }
         });
     }
@@ -114,15 +122,28 @@
         v.line.classList.add('atvp-rated');
         if (count && !v.box.parentNode) v.line.insertBefore(v.box,v.line.firstChild);
         if (!count && v.box.parentNode) v.line.removeChild(v.box);
+        if (v.watch) v.watch.takeRecords();
     }
     function requestScores(entry, source, url) {
         if (entry[source].sent || !Lampa.Network || !Lampa.Network.silent) return;
         var scores = entry[source];
+        var failures = ratingFailures;
+        var key = ratingOption(source);
+        var previous = failures[source];
+        if (previous && previous.key === key && previous.until > Date.now()) return;
         scores.sent = true;
-        function failed() { scores.sent = false; }
+        function failed(error) {
+            scores.sent = false;
+            var detail = error && (error.responseJSON || error);
+            var auth = Number(error && error.status || error) === 401 || Number(detail && detail.code) === 401 ||
+                /invalid.*key|key.*invalid|unauthori[sz]ed/i.test(detail && (detail.Error || detail.error || detail.message || detail));
+            var current = failures[source];
+            if (!current || current.key !== key || current.until !== Infinity || auth)
+                failures[source] = {key:key, until:auth ? Infinity : Date.now() + 120000};
+        }
         try {
             Lampa.Network.silent(url, function (data) {
-                if (!data || data.Response === 'False') return failed();
+                if (!data || data.Response === 'False' || data.error || data.Error || Number(data.status) === 401 || (source === 'mdblist' && !Array.isArray(data.ratings))) return failed(data);
                 if (source === 'omdb') {
                     scores.imdb = score(data.imdbRating,10);
                     scores.mc = score(data.Metascore,100);
@@ -163,7 +184,7 @@
             ratingView = {root:root,line:line,entry:entry,box:make('div','atvp-ratings'),movie:movie};
             if (window.MutationObserver) {
                 var watch = ratingView.watch = new MutationObserver(drawRatings);
-                watch.observe(line.parentNode,{childList:true});
+                if (line.parentNode) watch.observe(line.parentNode,{childList:true});
                 watch.observe(line,{childList:true, subtree: true,characterData:true});
             }
         } else if (movie.imdb_id || !ratingView.movie.imdb_id) ratingView.movie = movie;

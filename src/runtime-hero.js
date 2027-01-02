@@ -119,7 +119,7 @@
         if (state.light && previous !== state.requestedImage && previous.hasAttribute('src')) releaseFrame(previous);
         image.style.visibility = 'visible';
         if (!image.classList.contains('atvp-image-visible')) {
-            void image.offsetWidth;
+            if (!state.light) void image.offsetWidth;
             image.classList.add('atvp-image-visible');
         }
     }

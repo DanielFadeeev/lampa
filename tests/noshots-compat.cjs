@@ -37,4 +37,15 @@ vm.runInContext(code,context);
 tick(1550);
 context.__atvp_noshots_compat.destroy();
 assert.equal(context.Lampa.PlayerPanel.render,raw);
+context.Lampa.PlayerPanel.render=context.originalRender;
+vm.runInContext(code,context);
+tick(1550);
+context.document={body:{classList:{contains:()=>true}},querySelectorAll:()=>[]};
+context.Lampa.Select={show:p=>p.items};
+listeners[listeners.length-1]({type:'ready'});
+const keep=[{title:'My Screenshots'},{title:'One shot movie'},{title:'CUB',button:{nodeType:1,outerHTML:'<i data-info="from shots api">'}}];
+assert.deepEqual(context.Lampa.Select.show({items:keep.concat(['Shots — Смотреть нарезки','Shots (Смотреть нарезки)','Shots: клипы'].map(title=>({title})))}),keep);
+
+context.__atvp_noshots_compat.destroy();
+assert.equal(context.Lampa.PlayerPanel.render,context.originalRender);
 console.log('PASS No Shots compatibility: '+legacyCalls+' recursive calls/second reproduced, known-wrapper repair, timer convergence, native identity/reinit, idempotence and unknown wrappers');

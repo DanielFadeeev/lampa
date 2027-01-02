@@ -26,15 +26,18 @@
     };
     function isShots(item) {
         if (!item || item.name === 'atvp_hide_shots' ||
-            /^\s*(?:hide|скрыть|приховати)\s+shots\s*$/i.test(item.title || item.name)) return false;
-        if (item.component === 'shots' || item.action === 'shots' || /^\s*shots\s*$/i.test(item.title)) return true;
+            /^\s*(?:hide|скрыть|приховати|схаваць)\s+shots\s*$/i.test(item.title || item.name)) return false;
+        if (item.component === 'shots' || item.action === 'shots' || /^\s*shots(?:$|[\s:—–(-])/i.test(item.title)) return true;
         var button = item.button;
         var node = button && (button.nodeType ? button : button[0]);
-        return [item['class'], item.name, item.template, node && node.outerHTML].some(function (value) {
+        return [item['class'], item.name, item.template, node && node.className,
+            node && node.getAttribute && node.getAttribute('data-action'),
+            node && node.getAttribute && node.getAttribute('data-component')].some(function (value) {
             return typeof value === 'string' && /(^|[^a-z0-9])shots([^a-z0-9]|$)/i.test(value);
         });
     }
     var selectHook;
+    state.updateSelect = updateSelect;
     function updateSelect(hide) {
         var api = hide && window.Lampa && window.Lampa.Select;
         if (selectHook) {

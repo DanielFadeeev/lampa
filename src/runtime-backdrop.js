@@ -70,6 +70,7 @@
     }
     // Only the image waits for decoding. The native controls stay usable.
     function retainBackdrop(root) {
+        if (!state.preview) return;
         var bg = root.querySelector('.full-start__background');
         if (!bg || !window.MutationObserver) return;
         var frame = state.preview.querySelector('.atvp-preview__wide');

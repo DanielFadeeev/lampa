@@ -5,6 +5,11 @@
         ['ratings_enabled',false], ['ratings_config',false]
     ];
     var prefs = {theme_enabled:true,head_clock:true};
+    function navFocus() {
+        if (!state.nav) return;
+        var buttons = state.nav.children;
+        for (var i = 0; i < buttons.length; i++) buttons[i].classList.toggle('selector',window.innerWidth > 800);
+    }
     function updateNav(on) {
         var jq = jquery(), host = document.querySelector('.head__actions');
         if (!on && state.nav) {
@@ -20,6 +25,8 @@
             if (!source) return;
             var button = make('div','head__action selector atvp-nav-item');
             button.textContent = (source.querySelector('.menu__text') || source).textContent.trim();
+            button.setAttribute('role','button');
+            button.setAttribute('aria-label',button.textContent);
             var last = 0;
             jq(button).on('hover:enter click',function () {
                 var now = Date.now();
@@ -32,6 +39,7 @@
         if (nav.firstChild) {
             host.insertBefore(nav,host.firstChild);
             state.nav = nav;
+            navFocus();
         }
     }
     function appearance(on) {
@@ -65,7 +73,7 @@
         if (!opt) return;
         prefs[key] = preference(opt,value);
         if (key === 'ratings_enabled') {
-            if (!prefs.ratings_enabled) { clearRatings(); ratingCache = []; }
+            if (!prefs.ratings_enabled) { clearRatings(); resetRatingsCache(); }
             else if (prefs.theme_enabled) refresh();
             return;
         }
@@ -143,35 +151,40 @@
         if (!bridge || bridge.api !== api) {
             bridge = { api: api, fields: [], component: 'interface' };
             var lang = app.Lang;
+            var hint = {hero_enabled:'summary',perf_mode:'device',ratings_enabled:'scores',ratings_config:'sources'};
             var labels = {
-                horizon: ['Горизонт','Horizon','Горизонт'],
-                hero_enabled: ['Верхний баннер (Hero)','Top banner (Hero)','Верхній банер (Hero)'],
-                summary: ['Информация о выбранном фильме на главной','Selected title on the home screen','Інформація про вибраний фільм на головній'],
-                perf_mode: ['Режим производительности','Performance mode','Режим продуктивності'],
-                device: ['Авто подбирает качество фона для устройства','Auto adjusts artwork quality for your device','Авто добирає якість фону для пристрою'],
-                theme_enabled: ['Включить тему','Enable theme','Увімкнути тему'],
-                palette: ['Палитра','Palette','Палітра'],
-                poster_size: ['Размер постеров','Poster size','Розмір постерів'],
-                head_clock: ['Часы в шапке','Header clock','Годинник у шапці'],
-                ratings_enabled: ['Расширенные рейтинги','Extended ratings','Розширені рейтинги'],
-                ratings_config: ['Источники и ключи рейтингов','Rating sources and keys','Джерела та ключі рейтингів'],
-                kp: ['Кинопоиск (KP)','Kinopoisk (KP)','Кінопошук (KP)'],
-                mean: ['Средний балл (~)','Average (~)','Середній бал (~)'],
-                needsEither: ['нужен OMDB или MDBList','requires OMDB or MDBList','потрібен OMDB або MDBList'],
-                needsMDB: ['нужен MDBList','requires MDBList','потрібен MDBList'],
-                configured: ['Задан','Set','Задано'], unset: ['Не задан','Not set','Не задано'],
-                yes: ['Вкл.','On','Увімк.'], no: ['Выкл.','Off','Вимк.'],
-                hide_shots: ['Скрыть Shots','Hide Shots','Приховати Shots'],
-                top_nav: ['Верхняя навигация','Top navigation','Верхня навігація'],
-                graphite: ['Графит','Graphite','Графіт'], oled: ['Чёрный OLED','OLED black','Чорний OLED'],
-                auto: ['Авто','Auto','Авто'], light: ['Лёгкий','Light','Легкий'],
-                standard: ['Стандарт','Standard','Стандарт'], compact: ['Компактный','Compact','Компактний'],
-                large: ['Крупный','Large','Великий']
+                freeKey: ['Бесплатный ключ или ссылка с apikey=', 'Free key or link with apikey=', 'Безкоштовний ключ або посилання з apikey=', 'Бясплатны ключ або спасылка з apikey='],
+                example: ['Пример','Example','Приклад','Прыклад'],
+                sources: ['Выберите источники и вставьте бесплатный ключ OMDb или MDBList','Choose sources and paste a free OMDb or MDBList key','Виберіть джерела та вставте безкоштовний ключ OMDb або MDBList','Выберыце крыніцы і ўстаўце бясплатны ключ OMDb або MDBList'],
+                scores: ['TMDB, IMDb, KP и CUB доступны сразу. Для RT, MC, Letterboxd и Trakt добавьте бесплатные ключи ниже','TMDB, IMDb, KP and CUB work immediately. Add free keys below for RT, MC, Letterboxd and Trakt','TMDB, IMDb, KP і CUB доступні одразу. Для RT, MC, Letterboxd і Trakt додайте безкоштовні ключі нижче','TMDB, IMDb, KP і CUB даступныя адразу. Для RT, MC, Letterboxd і Trakt дадайце бясплатныя ключы ніжэй'],
+                horizon: ['Горизонт','Horizon','Горизонт','Гарызонт'],
+                hero_enabled: ['Верхний баннер (Hero)','Top banner (Hero)','Верхній банер (Hero)','Верхні банер (Hero)'],
+                summary: ['Информация о выбранном фильме на главной','Selected title on the home screen','Інформація про вибраний фільм на головній','Звесткі пра выбраны фільм на галоўнай'],
+                perf_mode: ['Режим производительности','Performance mode','Режим продуктивності','Рэжым прадукцыйнасці'],
+                device: ['Авто подбирает качество фона для устройства','Auto adjusts artwork quality for your device','Авто добирає якість фону для пристрою','Аўтаматычны выбар якасці фону для прылады'],
+                theme_enabled: ['Включить тему','Enable theme','Увімкнути тему','Уключыць тэму'],
+                palette: ['Палитра','Palette','Палітра','Палітра'],
+                poster_size: ['Размер постеров','Poster size','Розмір постерів','Памер постараў'],
+                head_clock: ['Часы в шапке','Header clock','Годинник у шапці','Гадзіннік у шапцы'],
+                ratings_enabled: ['Расширенные рейтинги','Extended ratings','Розширені рейтинги','Пашыраныя рэйтынгі'],
+                ratings_config: ['Источники и ключи рейтингов','Rating sources and keys','Джерела та ключі рейтингів','Крыніцы і ключы рэйтынгаў'],
+                kp: ['Кинопоиск (KP)','Kinopoisk (KP)','Кінопошук (KP)','Кінапошук (KP)'],
+                mean: ['Средний балл (~)','Average (~)','Середній бал (~)','Сярэдні бал (~)'],
+                needsEither: ['нужен OMDB или MDBList','requires OMDB or MDBList','потрібен OMDB або MDBList','патрэбны OMDB або MDBList'],
+                needsMDB: ['нужен MDBList','requires MDBList','потрібен MDBList','патрэбны MDBList'],
+                configured: ['Задан','Set','Задано','Зададзены'], unset: ['Не задан','Not set','Не задано','Не зададзены'],
+                yes: ['Вкл.','On','Увімк.','Укл.'], no: ['Выкл.','Off','Вимк.','Выкл.'],
+                hide_shots: ['Скрыть Shots','Hide Shots','Приховати Shots','Схаваць Shots'],
+                top_nav: ['Верхняя навигация','Top navigation','Верхня навігація','Верхняя навігацыя'],
+                graphite: ['Графит','Graphite','Графіт','Графіт'], oled: ['Чёрный OLED','OLED black','Чорний OLED','Чорны OLED'],
+                auto: ['Авто','Auto','Авто','Аўта'], light: ['Лёгкий','Light','Легкий','Лёгкі'],
+                standard: ['Стандарт','Standard','Стандарт','Стандарт'], compact: ['Компактный','Compact','Компактний','Кампактны'],
+                large: ['Крупный','Large','Великий','Вялікі']
             };
             var dict = {};
             Object.keys(labels).forEach(function (key) {
                 var a = labels[key];
-                dict['atvp_' + key] = { ru: a[0], en: a[1], uk: a[2] };
+                dict['atvp_' + key] = { ru: a[0], en: a[1], uk: a[2], be: a[3] };
             });
             try { if (lang && lang.add) lang.add(dict); } catch (ignore) {}
             var tr = function (key) {
@@ -201,8 +214,7 @@
                     if (key === 'ratings_config') bridge.menu(tr);
                     else bridge.apply(key,v);
                 }};
-                if (key === 'hero_enabled') item.field.description = tr('summary');
-                if (key === 'perf_mode') item.field.description = tr('device');
+                if (hint[key]) item.field.description = tr(hint[key]);
                 try { api.addParam(item); bridge.fields.push(item); } catch (ignore) {}
             });
             bridge.translate = function (event) {
@@ -216,7 +228,7 @@
                     var param = item.param;
                     var key = param.name.slice(5);
                     item.field.name = tr(key);
-                    if (item.field.description) item.field.description = tr(key === 'hero_enabled' ? 'summary' : 'device');
+                    if (item.field.description) item.field.description = tr(hint[key]);
                     if (param.values) Object.keys(param.values).forEach(function (v) { param.values[v] = tr(v); });
                     var row = document.querySelector('.settings-param[data-name="' + param.name + '"]');
                     if (!row) return;
@@ -276,6 +288,7 @@
         document[listen]('keydown', remoteKey, true);
         document[listen]('load', posterReady, true);
         window[listen]('resize', resizeHero);
+        window[listen]('resize', navFocus);
     }
     function hookLampa() {
         registerSettings();
