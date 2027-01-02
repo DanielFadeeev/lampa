@@ -25,36 +25,41 @@ https://danielfadeeev.github.io/lampa/apple.js
 
 ## Features
 
-- Strict ES5 with zero runtime dependencies. No `backdrop-filter`, card shadows or focus `scale()`.
-- Light mode activates automatically on LG webOS, Samsung Tizen and TVs with ≤2 GB of RAM. `resetBitmap` releases unused buffers.
-- Posters and Hero artwork fade in smoothly. **Back** immediately reveals the catalog.
+- One ES5 file with no runtime dependencies. Posters stay the same size on focus, and Back returns directly to the catalog.
+- Auto selects Light on LG webOS, Samsung Tizen and devices reporting 2 GB of RAM or less.
 - 12 settings in Russian, English, Ukrainian and Belarusian.
-- Hero shows local watch progress and time left. Movie details show the finish time. Posters show a thin progress bar without labels, and torrent lists highlight bitrate and size.
 
 ## Built-in features
 
-Horizon includes the details layout, Hero banner, OLED theme, header clock, top navigation and optional Shots hiding. Disable overlapping UI plugins such as Cardify to avoid conflicting styles.
+- **Home.** Hero shows artwork and local watch progress from Lampa, including minutes left when duration is known. Posters use a thin progress bar without truncated labels.
+- **Movie details.** Ratings sit in an aligned row. The finish time assumes you start the full movie now. Torrent lists emphasize bitrate and file size.
+- **Display and menus.** Choose Graphite or OLED black, dim backdrops at night, and customize the header clock, top navigation and sidebar. Optional Shots hiding defers to No Shots when active.
 
-Extended ratings average the selected scores on a 10-point scale. Native scores need no key. Optional keys are stored in Lampa and sent directly to their respective providers with the title ID. Clear a key by submitting an empty field. Horizon defers to avgrating.js.
+### Extended ratings
 
-- [Free OMDB key](https://www.omdbapi.com/apikey.aspx) for Rotten Tomatoes and Metacritic. Enter just the key.
-- [Free MDBList key](https://mdblist.com/preferences) also covers Letterboxd and Trakt. Enter just the key.
+The **~** average uses available scores from selected sources on a 10-point scale. There are eight distinct sources.
+
+- **No key required** for TMDB, IMDb, Kinopoisk (KP) and CUB when present in the card.
+- A [free OMDb key](https://www.omdbapi.com/apikey.aspx) adds Rotten Tomatoes and Metacritic.
+- A [free MDBList key](https://mdblist.com/preferences) adds the same two scores plus Letterboxd and Trakt.
+
+In **Rating sources and keys**, paste a key or a link containing `apikey=`. Lampa stores the key. Horizon sends it directly to the matching provider with the title ID. Confirm an empty field to remove it. Horizon avoids duplicate ratings when `avgrating.js` is active.
 
 ## Gallery
 
 <div align="center">
-  <img src="assets/screenshots/home-hero.png" width="100%" alt="Horizon Hero">
-  <br><sub>Home with Hero · Google TV Streamer</sub>
+  <img src="assets/screenshots/home-hero.png" width="100%" alt="Graphite · Hero with progress and time left · Google TV Streamer · 1920×1080">
+  <br><sub>Graphite · Hero with progress and time left · Google TV Streamer · 1920×1080</sub>
 </div>
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="assets/screenshots/home-oled.png" alt="OLED without Hero"><br><sub>OLED without Hero</sub></td>
-    <td width="50%" align="center"><img src="assets/screenshots/full-card.png" alt="Movie details"><br><sub>Movie details</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/home-oled.png" alt="OLED black · Hero on"><br><sub>OLED black · Hero on</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/full-card.png" alt="Ratings and movie finish time"><br><sub>Ratings and movie finish time</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="assets/screenshots/settings.png" alt="Theme settings"><br><sub>Theme settings</sub></td>
-    <td width="50%" align="center"><img src="assets/screenshots/top-nav.png" alt="Top navigation"><br><sub>Top navigation</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/settings.png" alt="First six settings over Home"><br><sub>First six settings over Home</sub></td>
+    <td width="50%" align="center"><img src="assets/screenshots/top-nav.png" alt="Top navigation · Home selected"><br><sub>Top navigation · Home selected</sub></td>
   </tr>
 </table>
 
@@ -62,18 +67,18 @@ Extended ratings average the selected scores on a 10-point scale. Native scores 
 
 | Control | Options |
 | --- | --- |
-| Enable theme | On by default. Turn it off to restore Lampa while keeping this menu. |
-| Top banner (Hero) | On by default. Shows a landscape image or a poster when the image is slow or missing. |
+| Top banner (Hero) | On. Uses an available poster if artwork is missing or fails to load. |
 | Performance mode | Auto (default) · Standard · Light |
+| Enable theme | On by default. Turn it off to restore Lampa while keeping this menu. |
 | Palette | Graphite (default) or OLED black |
 | Poster size | Compact, Standard (default) or Large |
 | Header clock | On by default |
 | Top navigation | Off by default. Home, Movies and TV shows on wide screens with native menu entries. |
+| Hide Shots | Off by default. Defers to No Shots when active. |
 | Extended ratings | Off by default |
+| Rating sources and keys | Choose scores and configure OMDb or MDBList |
 | Sidebar | Hide sections and their top shortcuts. Home and Settings stay available. |
 | Dim backdrops | Darken Hero and movie artwork. Off by default. |
-| Rating sources and keys | Choose scores and configure OMDb or MDBList |
-| Hide Shots | Off by default. Defers to No Shots when active. |
 
 ### Performance
 
