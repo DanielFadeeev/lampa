@@ -18,7 +18,7 @@
             if (hide && node.classList.contains('selector')) {
                 node.classList.add('atvp-restore-selector');
                 node.classList.remove('selector');
-            } else if (!hide && node.classList.contains('atvp-restore-selector')) {
+            } else if (!hide && !node.classList.contains('atvp-shots-control') && node.classList.contains('atvp-restore-selector')) {
                 node.classList.remove('atvp-restore-selector');
                 node.classList.add('selector');
             }

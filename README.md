@@ -6,7 +6,7 @@
 
 Быстрая минималистичная тема для Lampa на Smart TV.<br>Работает и на телевизорах с небольшим объёмом памяти.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.0"><img alt="v1.7.0" src="https://img.shields.io/badge/v1.7.0-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.1"><img alt="v1.7.1" src="https://img.shields.io/badge/v1.7.1-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -29,7 +29,7 @@ https://danielfadeeev.github.io/lampa/apple.js
 - Лёгкий режим включается автоматически на LG webOS, Samsung Tizen и ТВ с ≤2 ГБ ОЗУ. `resetBitmap` освобождает ненужные буферы.
 - Постеры и Hero проявляются плавно. По **Back** карточка сразу уступает место каталогу.
 - 12 пунктов настроек на русском, английском, украинском и белорусском.
-- Hero показывает прогресс и оставшееся время из истории Lampa. В карточке фильма видно время окончания. На постере остаётся одна серия, а в раздачах выделены битрейт и размер.
+- Hero показывает прогресс и оставшееся время из истории Lampa. В карточке фильма видно время окончания. На постере видна тонкая полоса прогресса без подписей, а в раздачах выделены битрейт и размер.
 
 ## Что уже встроено
 

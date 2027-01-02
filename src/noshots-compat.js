@@ -37,7 +37,6 @@
         });
     }
     var selectHook;
-    state.updateSelect = updateSelect;
     function updateSelect(hide) {
         var api = hide && window.Lampa && window.Lampa.Select;
         if (selectHook) {
@@ -65,21 +64,48 @@
         selectHook = {api:api, original:original, show:show};
         api.show = show;
     }
-    // Older Shots builds only identify the record control by its SVG.
+    var controls = [], menuWatch;
+    function watchMenu(hide) {
+        if (menuWatch) menuWatch.disconnect();
+        if (!hide || !window.MutationObserver || !window.document) {
+            menuWatch = null;
+            return;
+        }
+        if (!menuWatch) menuWatch = new MutationObserver(function () {
+            if (!state.destroyed && document.body.classList.contains('atvp-hide-shots')) state.markControl(true);
+        });
+        var lists = document.querySelectorAll('.menu__list');
+        for (var i = 0; i < lists.length; i++) menuWatch.observe(lists[i],{childList:true});
+    }
+    function restoreControl(node) {
+        node.classList.remove('atvp-shots-control');
+        if (!node.classList.contains('atvp-menu-hidden') && node.classList.contains('atvp-restore-selector')) {
+            node.classList.remove('atvp-restore-selector');
+            node.classList.add('selector');
+        }
+    }
     state.markControl = function (hide) {
         updateSelect(hide);
-        if (hide && state.control && document.body.contains(state.control)) return;
-        if (state.control) state.control.classList.remove('atvp-shots-control');
-        state.control = null;
-        if (!hide || !window.document) return;
-        var buttons = document.querySelectorAll('.player-panel [data-controller="player_panel"]');
-        for (var i = 0; i < buttons.length; i++) {
-            if (buttons[i].querySelector('svg circle[fill="#FF0707"], svg circle[fill="#ff0707"]')) {
-                state.control = buttons[i];
-                state.control.classList.add('atvp-shots-control');
-                break;
+        watchMenu(hide);
+        var next = [];
+        if (hide && window.document) {
+            var nodes = document.querySelectorAll('.menu__item, .player-panel [data-controller="player_panel"]');
+            for (var i = 0; i < nodes.length; i++) {
+                var node = nodes[i];
+                if (node.classList.contains('menu__item')) {
+                    if (node.getAttribute('data-action') !== 'shots' && node.getAttribute('data-component') !== 'shots' &&
+                        !/^\s*shots\s*$/i.test((node.querySelector('.menu__text') || node).textContent)) continue;
+                } else if (!node.querySelector('svg circle[fill="#FF0707"], svg circle[fill="#ff0707"]')) continue;
+                next.push(node);
+                node.classList.add('atvp-shots-control');
+                if (node.classList.contains('selector')) {
+                    node.classList.add('atvp-restore-selector');
+                    node.classList.remove('selector');
+                }
             }
         }
+        controls.forEach(function (node) { if (next.indexOf(node) < 0) restoreControl(node); });
+        controls = next;
     };
     function validPanel(panel) {
         return panel && typeof panel.find === 'function' && panel[0] &&

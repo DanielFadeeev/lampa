@@ -270,7 +270,7 @@ async function checkSeam(page,y,width) {
     watched.className='card-watched';
     watched.innerHTML='<div class="card-watched__item"><span>Episode 12</span><div class="time-line"><div></div></div></div><div class="card-watched__item">Next</div>';
     card.querySelector('.card__view').appendChild(watched);
-    if(box('.time-line').height!==3||watched.lastChild.offsetHeight||Math.abs(box('.card-watched').bottom-poster.bottom)>1)throw Error('Episode progress');
+    if(watched.querySelector('span').offsetHeight||box('.time-line').right>v.left||box('.time-line').height!==3||watched.lastChild.offsetHeight||Math.abs(box('.card-watched').bottom-poster.bottom)>1)throw Error('Episode progress');
     const row=document.createElement('div');
     row.className='torrent-item';
     const trackers=Array.from({length:7},(_,i)=>'tracker-'+i+'.long-example-domain.org').join(', ');

@@ -1211,7 +1211,7 @@ body.atvp-ui .card__view .card-watched {
     bottom: 0;
     left: 0;
     right: 0;
-    border-radius: 0 0 .7em .7em;
+    border-radius: 0 0 .6em .6em;
     background: linear-gradient(transparent,rgba(0,0,0,.82));
     padding: 1.6em .55em .45em;
     pointer-events: none;
@@ -1220,13 +1220,9 @@ body.atvp-ui .card__view .card-watched__inner,
 body.atvp-ui .card__view .card-watched__body { padding: 0; }
 body.atvp-ui .card__view .card-watched__item { margin: 0; color: #fff; }
 body.atvp-ui .card__view .card-watched__item + .card-watched__item { display: none; }
-body.atvp-ui .card__view .card-watched__item > span {
-    display: block;
-    margin-right: 4.4em;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
+body.atvp-ui .card__view .card-watched__title,
+body.atvp-ui .card__view .card-watched__item > span { display: none; }
+body.atvp-ui .card__view .card-watched .time-line { margin: 0 4.4em 0 0; }
 body.atvp-ui .card .time-line,
 body.atvp-ui .full-episode .time-line,
 body.atvp-ui .atvp-progress .time-line {

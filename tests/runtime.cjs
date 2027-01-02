@@ -179,18 +179,20 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         menu.onSelect(menu.items[0]);assert.ok(!el.querySelector('.atvp-rating-mean'));
         menu.onSelect(menu.items.find(i=>i.id==='omdb'));assert.equal(g.storage.atvp_omdb_key,'edited-key');
         assert.ok(!JSON.stringify(menu.items).includes('edited-key'));
-        assert.equal(item('omdb').subtitle,'Задан · RT, Metacritic');
+        assert.equal(item('omdb').subtitle,'Задан · omdbapi.com/apikey.aspx (RT, Metacritic)');
         assert.equal(item('rt').subtitle,'Вкл.');
         if(!keys)assert.equal(item('trakt').subtitle,'Вкл. · нужен MDBList');
         const paste=(id,url)=>{
-            g.w.Lampa.Input.edit=(input,save)=>{assert.match(input.desc,/apikey=/);assert.match(input.placeholder,/a1b2c3d4/);save(url)};
+            g.w.Lampa.Input.edit=(input,save)=>{assert.ok(input.title.includes(id==='omdb'?'omdbapi.com/apikey.aspx':'mdblist.com/preferences'));
+                assert.ok(input.title.includes(id==='omdb'?'a1b2c3d4':'a1b2c3d4e5f6g7h8i9j0k1l2m'));
+                assert.match(input.desc,/apikey=/);assert.match(input.placeholder,/a1b2c3d4/);save(url)};
             menu.onSelect(item(id));
         };
         paste('omdb',' http://www.omdbapi.com/?i=tt123&apikey=abc%2D123&plot=full ');
         paste('mdblist','https://api.mdblist.com/?APIKEY=sample456#info');
         assert.equal(g.storage.atvp_omdb_key,'abc-123');
         assert.equal(g.storage.atvp_mdblist_key,'sample456');
-        assert.equal(item('mdblist').subtitle,'Задан · RT, MC, Letterboxd, Trakt');
+        assert.equal(item('mdblist').subtitle,'Задан · mdblist.com/preferences (RT, MC, Letterboxd, Trakt)');
         assert.equal(item('trakt').subtitle,'Вкл.');
         assert.doesNotMatch(JSON.stringify(menu.items),/abc-123|sample456/);
         paste('omdb','https://www.omdbapi.com/?apikey=%zz');
@@ -466,7 +468,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.7.0','1.7.1'));await sleep(100);
+    t.w.eval(code.replaceAll('1.7.1','1.7.2'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,12);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -707,6 +709,11 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(filtered.onSelect,source.onSelect);
         assert.deepEqual(filtered.items,[source.items[0],source.items[2],source.items[3]]);
         const button=g.d.createElement('button');button.className='shots-view-button';
+        const list=g.d.createElement('div');list.className='menu__list';g.d.body.appendChild(list);
+        shots.onChange(false);shots.onChange(true);
+        list.innerHTML='<div class="menu__item selector"><i>⚡</i><span class="menu__text">Shots</span></div>';
+        await sleep(10);
+        assert.ok(list.firstChild.matches('.atvp-shots-control:not(.selector)'));
         const settings={title:'Скрыть Shots',name:'atvp_hide_shots'};
         assert.deepEqual(select.show({items:[settings,{button:[button]},{component:'shots'},{action:'shots'},
             {class:'view--shots'},{name:'shots_view'},{template:'shots-player'},{title:' SHOTS '}]},42).items,[settings]);

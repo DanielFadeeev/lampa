@@ -26,13 +26,14 @@
         if (state.destroyed || !Lampa.Select || !Lampa.Input || !Lampa.Controller || !Lampa.Storage) return;
         var controller = Lampa.Controller.enabled().name;
         var omdb = !!ratingOption('omdb'), mdb = !!ratingOption('mdblist');
+        function signup(id) {
+            return id === 'omdb' ? 'omdbapi.com/apikey.aspx' : 'mdblist.com/preferences';
+        }
         function subtitle(id) {
             if (id === 'omdb' || id === 'mdblist') {
                 var first = id === 'omdb';
                 var sources = first ? 'RT, Metacritic' : 'RT, MC, Letterboxd, Trakt';
-                var url = first ? 'omdbapi.com/apikey.aspx' : 'mdblist.com/preferences';
-                return (first ? omdb : mdb) ? tr('configured') + ' · ' + sources :
-                    tr('unset') + ' · ' + url + ' (' + sources + ')';
+                return tr((first ? omdb : mdb) ? 'configured' : 'unset') + ' · ' + signup(id) + ' (' + sources + ')';
             }
             var status = tr(ratingOption(id) ? 'yes' : 'no');
             if (!mdb && !omdb && (id === 'rt' || id === 'mc')) return status + ' · ' + tr('needsEither');
@@ -67,10 +68,15 @@
                     ratingMenu(tr, id);
                 }
                 if (ratingNames[id]) save(!ratingOption(id));
-                else Lampa.Input.edit({title:item.title,
-                    desc:tr('freeKey') + ' · ' + (id === 'omdb' ? 'omdbapi.com/apikey.aspx' : 'mdblist.com/preferences'),
-                    placeholder:tr('example') + ' ' + (id === 'omdb' ? 'a1b2c3d4' : 'a1b2c3d4e5f6g7h8i9j0k1l2m'),
-                    value:'', free:true, nosave:true, nomic:true, confirmOnly:true}, save);
+                else {
+                    var example = id === 'omdb' ? 'a1b2c3d4' : 'a1b2c3d4e5f6g7h8i9j0k1l2m';
+                    Lampa.Input.edit({
+                        title:item.title + ' · ' + signup(id) + ' (' + tr('example') + ' ' + example + ')',
+                        desc:tr('freeKey') + ' · ' + signup(id),
+                        placeholder:tr('example') + ' ' + example,
+                        value:'', free:true, nosave:true, nomic:true, confirmOnly:true
+                    }, save);
+                }
             }
         });
     }
