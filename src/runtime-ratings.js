@@ -47,7 +47,7 @@
         });
         function back() { Lampa.Controller.toggle(controller); }
         Lampa.Select.show({
-            title:tr('ratings_config'), items:items, onBack:back,
+            nomark:true, title:tr('ratings_config'), items:items, onBack:back,
             onSelect:function (item) {
                 if (state.destroyed) return;
                 var id = item.id;
@@ -88,8 +88,19 @@
         view.line.classList.remove('atvp-rated');
         if (view.box.parentNode) view.box.parentNode.removeChild(view.box);
     }
+    function hasExternalRatings() {
+        if (window.lampa_omdb_plugin_loaded) return true;
+        try {
+            var plugins = window.Lampa && Lampa.Plugins;
+            return !!(plugins && plugins.get && plugins.get().some(function (p) {
+                if (!p || (p.status !== undefined && Number(p.status) !== 1)) return false;
+                var url = typeof p === 'string' ? p : p.url;
+                return /(?:^|\/)(?:avgrating|ratings?|omdb|mdblist|kp_rating)[^/]*\.js$/i.test(String(url || '').split(/[?#]/)[0]);
+            }));
+        } catch (ignore) { return false; }
+    }
     function externalRatings(root) {
-        return window.lampa_omdb_plugin_loaded || root.querySelector('.omdb-mdb-yarik-rate');
+        return hasExternalRatings() || root.querySelector('.omdb-mdb-yarik-rate');
     }
     function score(value, scale) {
         var n = parseFloat(String(value).replace(',', '.'));

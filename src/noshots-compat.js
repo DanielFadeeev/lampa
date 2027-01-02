@@ -106,6 +106,7 @@
         }
         controls.forEach(function (node) { if (next.indexOf(node) < 0) restoreControl(node); });
         controls = next;
+        if (state.sidebarChanged) state.sidebarChanged(true);
     };
     function validPanel(panel) {
         return panel && typeof panel.find === 'function' && panel[0] &&
@@ -171,6 +172,7 @@
     state.destroy = function () {
         if (state.destroyed) return;
         state.destroyed = true;
+        state.sidebarChanged = null;
         state.markControl(false);
         var listener = state.listener;
         var handle = state.subscription;

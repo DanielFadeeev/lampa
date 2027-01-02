@@ -6,7 +6,7 @@
 
 Быстрая минималистичная тема для Lampa на Smart TV.<br>Работает и на телевизорах с небольшим объёмом памяти.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.1"><img alt="v1.7.1" src="https://img.shields.io/badge/v1.7.1-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.2"><img alt="v1.7.2" src="https://img.shields.io/badge/v1.7.2-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -43,7 +43,7 @@ https://danielfadeeev.github.io/lampa/apple.js
 - [Бесплатный ключ OMDb](https://www.omdbapi.com/apikey.aspx) добавляет Rotten Tomatoes и Metacritic.
 - [Бесплатный ключ MDBList](https://mdblist.com/preferences) добавляет те же две оценки, а также Letterboxd и Trakt.
 
-В «Источниках и ключах рейтингов» вставьте ключ или ссылку с `apikey=`. Lampa сохраняет ключ, а Horizon отправляет его напрямую соответствующему сервису с идентификатором фильма. Для удаления подтвердите пустое поле. При активном `avgrating.js` второй блок оценок не появляется.
+В «Источниках и ключах рейтингов» вставьте ключ или ссылку с `apikey=`. Lampa сохраняет ключ, а Horizon отправляет его напрямую соответствующему сервису с идентификатором фильма. Для удаления подтвердите пустое поле. Если работает `avgrating.js` или другой распознанный плагин рейтингов, Horizon не добавляет второй блок. Отдельные сторонние оценки остаются видимыми. Настройки показывают, когда рейтингами или Shots управляет другой плагин.
 
 ## Галерея
 
@@ -77,7 +77,7 @@ https://danielfadeeev.github.io/lampa/apple.js
 | Скрыть Shots | По умолчанию выключено. При активном No Shots управление остаётся у него. |
 | Расширенные рейтинги | По умолчанию выключены |
 | Источники и ключи рейтингов | Выбор оценок и ввод ключей OMDb и MDBList |
-| Боковое меню | Скрывает разделы и их верхние кнопки. Главная и настройки всегда доступны. |
+| Боковое меню | Скрывает разделы, включая пункты плагинов с идентификатором, их верхние кнопки и лишние разделители. Главная и настройки всегда доступны. |
 | Приглушить фон | Затемняет Hero и фон фильма. По умолчанию выключено. |
 
 ### Производительность

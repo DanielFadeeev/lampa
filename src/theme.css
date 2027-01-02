@@ -1204,6 +1204,7 @@ body.atvp-ui.atvp-oled .atvp-rated > .full-start__rate { background: #0a0a0c !im
 body.atvp-ui.atvp-oled .atvp-rating-pill { background: #0a0a0c; }
 body.atvp-ui .atvp-ratings .atvp-rating-mean { background: #f5f5f7; color: #111318; }
 
+body.atvp-ui .menu__split.atvp-menu-hidden,
 body.atvp-ui .menu__item.atvp-menu-hidden { display: none !important; }
 body.atvp-ui .card__view .card-watched {
     position: absolute;

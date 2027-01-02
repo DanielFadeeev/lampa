@@ -6,7 +6,7 @@
 
 A fast, minimal Lampa theme for Smart TVs.<br>Designed to stay responsive even on low-memory devices.
 
-<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.1"><img alt="v1.7.1" src="https://img.shields.io/badge/v1.7.1-354762?style=flat-square"></a>
+<a href="https://github.com/DanielFadeeev/lampa/tree/v1.7.2"><img alt="v1.7.2" src="https://img.shields.io/badge/v1.7.2-354762?style=flat-square"></a>
 <img alt="ES5 · 0 deps" src="https://img.shields.io/badge/ES5_·_0_deps-263448?style=flat-square">
 <img alt="webOS · Tizen · Android TV" src="https://img.shields.io/badge/webOS_·_Tizen_·_Android_TV-263448?style=flat-square">
 <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/MIT_License-354762?style=flat-square"></a>
@@ -43,7 +43,7 @@ The **~** average uses available scores from selected sources on a 10-point scal
 - A [free OMDb key](https://www.omdbapi.com/apikey.aspx) adds Rotten Tomatoes and Metacritic.
 - A [free MDBList key](https://mdblist.com/preferences) adds the same two scores plus Letterboxd and Trakt.
 
-In **Rating sources and keys**, paste a key or a link containing `apikey=`. Lampa stores the key. Horizon sends it directly to the matching provider with the title ID. Confirm an empty field to remove it. Horizon avoids duplicate ratings when `avgrating.js` is active.
+In **Rating sources and keys**, paste a key or a link containing `apikey=`. Lampa stores the key. Horizon sends it directly to the matching provider with the title ID. Confirm an empty field to remove it. Horizon defers to `avgrating.js` and other recognized ratings plugins. Individual third-party badges stay visible. Settings indicate when another plugin manages ratings or Shots.
 
 ## Gallery
 
@@ -77,7 +77,7 @@ In **Rating sources and keys**, paste a key or a link containing `apikey=`. Lamp
 | Hide Shots | Off by default. Defers to No Shots when active. |
 | Extended ratings | Off by default |
 | Rating sources and keys | Choose scores and configure OMDb or MDBList |
-| Sidebar | Hide sections and their top shortcuts. Home and Settings stay available. |
+| Sidebar | Hide sections, including supported plugin entries, their top shortcuts and orphan dividers. Home and Settings stay available. |
 | Dim backdrops | Darken Hero and movie artwork. Off by default. |
 
 ### Performance

@@ -94,8 +94,15 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
             assert.equal(g.d.querySelectorAll('.atvp-nav-item').length,hidden?1:2);
         }
         set('menu_config');assert.deepEqual(Array.from(menu.items,i=>i.id),['movie']);
-        const flip=()=>menu.onSelect(menu.items[0]);
+        const flip=()=>{
+            menu.onSelect(menu.items[0]);
+            assert.ok(menu.nomark && menu.items[0].selected);
+        };
         flip();check(true);flip();check(false);flip();check(true);
+        g.d.body.insertAdjacentHTML('beforeend','<div class="menu__item selector" data-component="anime">Anime</div>');
+        set('menu_config');
+        menu.onSelect(menu.items.find(i=>i.id==='anime'));
+        assert.ok(g.d.querySelector('[data-component="anime"].atvp-menu-hidden:not(.selector)'));
         set('dim_backdrop',true);assert.ok(g.d.body.matches('.atvp-dim'));
         set('theme_enabled',false);assert.ok(row.matches('.selector')&&!g.d.body.matches('.atvp-dim'));
         set('theme_enabled',true);check(true);
@@ -125,6 +132,9 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.w.lampa_omdb_plugin_loaded=true;
         toggle(true);assert.equal(calls.length,0);assert.equal(el.innerHTML,original);
         g.w.lampa_omdb_plugin_loaded=false;
+        g.w.Lampa.Plugins={get:()=>[{url:'https://example.org/kp_rating_extra.js?v=2',status:'1'}]};
+        toggle(true);assert.equal(calls.length,0);assert.equal(el.innerHTML,original);
+        g.w.Lampa.Plugins.get=()=>[{url:'omdb.js',status:0},{url:'apple.js?url=/ratings.js'},{url:'horizon.js'}];
         toggle(true);
         const average=()=>el.querySelector('.atvp-rating-mean').textContent;
         assert.equal(average(),'~ 8.2');
@@ -172,9 +182,11 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         const kp=menu.items.find(i=>i.id==='kp');
         assert.equal(kp.title,'Кинопоиск (KP)');
         menu.onSelect(kp);
+        assert.ok(menu.nomark && item('kp').selected);
         assert.equal(average(),'~ 8.0');
         assert.ok(!el.querySelector('.atvp-rating-kp'));
         menu.onSelect(kp);
+        assert.ok(menu.nomark && item('kp').selected);
         assert.ok(!JSON.stringify(menu.items).includes('test-one'));
         menu.onSelect(menu.items[0]);assert.ok(!el.querySelector('.atvp-rating-mean'));
         menu.onSelect(menu.items.find(i=>i.id==='omdb'));assert.equal(g.storage.atvp_omdb_key,'edited-key');
@@ -468,7 +480,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         assert.equal(disabled.entryHome,null);assert.equal(disabled.fullRoot,null);
         assert.equal(t.requests.length,1);slide.remove();
     }
-    t.w.eval(code.replaceAll('1.7.1','1.7.2'));await sleep(100);
+    t.w.eval(code.replaceAll('1.7.2','1.7.3'));await sleep(100);
     assert.equal(disabled.destroyed,true);assert.equal(t.fields.length,12);
     assert.equal(t.d.querySelector('.atvp-hero'),null);
     toggle('true');await sleep(80);
@@ -714,6 +726,12 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         list.innerHTML='<div class="menu__item selector"><i>⚡</i><span class="menu__text">Shots</span></div>';
         await sleep(10);
         assert.ok(list.firstChild.matches('.atvp-shots-control:not(.selector)'));
+        list.insertAdjacentHTML('afterbegin','<div class="menu__split"></div><div class="menu__item selector" data-component="addon">Extra</div><div class="menu__split"></div><div class="menu__split"></div>');
+        const splits=()=>Array.from(list.querySelectorAll('.menu__split'),n=>n.classList.contains('atvp-menu-hidden'));
+        await sleep(10);
+        assert.deepEqual(splits(),[true,true,true]);
+        shots.onChange(false);assert.deepEqual(splits(),[true,false,true]);
+        shots.onChange(true);
         const settings={title:'Скрыть Shots',name:'atvp_hide_shots'};
         assert.deepEqual(select.show({items:[settings,{button:[button]},{component:'shots'},{action:'shots'},
             {class:'view--shots'},{name:'shots_view'},{template:'shots-player'},{title:' SHOTS '}]},42).items,[settings]);
@@ -744,6 +762,14 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
             }
             assert.ok(g.fields[8].field.description && g.fields[9].field.description);
             assert.equal(g.fields[8].field.description,dict.atvp_scores[language]);
+            g.w.Lampa.Plugins.get=()=>['noshots.js','avgrating.js'];
+            change({name:'language'});
+            assert.ok(dict.atvp_managedShots[language] && dict.atvp_managedRatings[language]);
+            assert.equal(g.fields[7].field.description,dict.atvp_managedShots[language]);
+            assert.equal(g.fields[8].field.description,dict.atvp_managedRatings[language]);
+            g.w.Lampa.Plugins.get=()=>[];
+            change({name:'language'});
+            assert.equal(g.fields[7].field.description,'');
             assert.equal(g.fields[9].field.description,dict.atvp_sources[language]);
             for(const [i,key,hint] of [[10,'menu_config','menuHint'],[11,'dim_backdrop','dimHint']]){
                 assert.ok(dict['atvp_'+hint][language]);
@@ -767,7 +793,7 @@ const movie = (n, extra) => Object.assign({ id: n, title: 'Фильм ' + n, rel
         g.fields[3].onChange('oled');g.fields[4].onChange('large');g.fields[5].onChange(false);g.fields[6].onChange(true);
         assert.ok(g.d.querySelector('.atvp-nav .selector'));
         assert.ok(g.d.body.matches('.atvp-oled') && g.d.body.matches('.atvp-large.atvp-clock-off'));
-        g.fields[2].onChange(false);assert.ok(!hidden());assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
+        g.fields[2].onChange(false);assert.deepEqual(splits(),[false,false,false]);assert.ok(!hidden());assert.ok(!g.d.querySelector('.atvp-ui,.atvp-home,.atvp-nav'));
         g.fields[2].onChange(true);assert.ok(g.d.body.matches('.atvp-ui.atvp-large'));
         assert.ok(hidden());
         assert.equal(select.show(source,42).items.length,3);

@@ -6,15 +6,36 @@
     ];
     var prefs = {theme_enabled:true,head_clock:true};
     var hiddenActions = [];
+    function sidebarAction(node) {
+        return node.getAttribute('data-action') || node.getAttribute('data-component');
+    }
+    function cleanSplits(on) {
+        var lists = document.querySelectorAll('.menu__list');
+        for (var i = 0; i < lists.length; i++) {
+            var seen = false, pending = null;
+            for (var node = lists[i].firstElementChild; node; node = node.nextElementSibling) {
+                var classes = node.classList;
+                if (classes.contains('menu__split')) {
+                    classes.toggle('atvp-menu-hidden',on);
+                    if (seen && !pending) pending = node;
+                } else if (classes.contains('menu__item') && !classes.contains('atvp-menu-hidden') &&
+                    !classes.contains('atvp-shots-control') && !node.hidden && node.style.display !== 'none') {
+                    if (pending) pending.classList.remove('atvp-menu-hidden');
+                    pending = null;
+                    seen = true;
+                }
+            }
+        }
+    }
     function sidebarItems() {
-        return Array.prototype.filter.call(document.querySelectorAll('.menu__item[data-action]'),function (node) {
-            var action = node.getAttribute('data-action');
+        return Array.prototype.filter.call(document.querySelectorAll('.menu__item[data-action], .menu__item[data-component]'),function (node) {
+            var action = sidebarAction(node);
             return action && action !== 'main' && action !== 'settings';
         });
     }
     function applySidebar(on) {
         sidebarItems().forEach(function (node) {
-            var hide = on && hiddenActions.indexOf(node.getAttribute('data-action')) !== -1;
+            var hide = on && hiddenActions.indexOf(sidebarAction(node)) !== -1;
             if (hide && node.classList.contains('selector')) {
                 node.classList.add('atvp-restore-selector');
                 node.classList.remove('selector');
@@ -24,12 +45,13 @@
             }
             node.classList.toggle('atvp-menu-hidden',hide);
         });
+        cleanSplits(on);
     }
     function menuConfig(tr, selected) {
         if (state.destroyed || !Lampa.Select || !Lampa.Storage) return;
         var actions = [], items = [];
         sidebarItems().forEach(function (node) {
-            var id = node.getAttribute('data-action');
+            var id = sidebarAction(node);
             if (actions.indexOf(id) !== -1) return;
             actions.push(id);
             items.push({id:id, title:(node.querySelector('.menu__text') || node).textContent.trim() || id,
@@ -38,7 +60,7 @@
         if (!items.length) return;
         var controller = Lampa.Controller && Lampa.Controller.enabled().name;
         function back() { if (controller) Lampa.Controller.toggle(controller); }
-        Lampa.Select.show({title:tr('menu_config'), items:items, onBack:back, onSelect:function (item) {
+        Lampa.Select.show({nomark:true, title:tr('menu_config'), items:items, onBack:back, onSelect:function (item) {
             if (state.destroyed || actions.indexOf(item.id) < 0) return;
             back();
             var next = hiddenActions.slice(), index = next.indexOf(item.id);
@@ -69,6 +91,10 @@
         ['main','movie','tv'].forEach(function (action) {
             var selector = '.menu__item[data-action="' + action + '"]';
             var source = document.querySelector(selector);
+            if (!source) {
+                selector = '.menu__item[data-component="' + action + '"]';
+                source = document.querySelector(selector);
+            }
             if (!source || source.classList.contains('atvp-menu-hidden')) return;
             var button = make('div','head__action selector atvp-nav-item');
             button.textContent = (source.querySelector('.menu__text') || source).textContent.trim();
@@ -94,7 +120,9 @@
         var body = document.body;
         body.classList.toggle('atvp-ui',on);
         body.classList.toggle('atvp-dim',!!(on && prefs.dim_backdrop));
+        if (compat) compat.sidebarChanged = on ? applySidebar : null;
         applySidebar(on);
+        if (state.settings && state.settings.syncHints) state.settings.syncHints();
         body.classList.toggle('atvp-light',on && !!state.light);
         body.classList.toggle('atvp-hide-shots', !!(on && prefs.hide_shots &&
             !(compat && compat.hasNoShots && compat.hasNoShots())));
@@ -198,6 +226,7 @@
             } catch (ignore) { /* retry when Lampa is ready */ }
         }
         var api = app.SettingsApi;
+        if (state.settings && state.settings.syncHints) state.settings.syncHints();
         if (!api || !api.addParam || state.settings) return;
         // Older versions lack removeParam. Keep a single dispatcher per API,
         // with no references to a previous instance after destroy().
@@ -207,6 +236,8 @@
             var lang = app.Lang;
             var hint = {menu_config:'menuHint',dim_backdrop:'dimHint',hero_enabled:'summary',perf_mode:'device',ratings_enabled:'scores',ratings_config:'sources'};
             var labels = {
+                managedShots: ['Управляется плагином No Shots','Managed by the No Shots plugin','Керується плагіном No Shots','Кіруецца плагінам No Shots'],
+                managedRatings: ['Найден сторонний плагин рейтингов — Horizon уступает ему место','External ratings plugin detected — Horizon defers to it','Знайдено сторонній плагін рейтингів — Horizon поступається місцем','Знойдзены іншы плагін рэйтынгаў — Horizon саступае яму месца'],
                 menu_config: ['Боковое меню','Sidebar','Бічне меню','Бакавое меню'],
                 menuHint: ['Выберите видимые разделы меню','Choose which menu items to show','Виберіть видимі розділи меню','Выберыце бачныя раздзелы меню'],
                 dim_backdrop: ['Приглушить фон','Dim backdrops','Приглушити фон','Прыцьміць фон'],
@@ -260,6 +291,23 @@
                     bridge.component = 'atvp_horizon';
                 } catch (ignore) {}
             }
+            var lastHints;
+            bridge.syncHints = function () {
+                var shots = !!(compat && compat.hasNoShots && compat.hasNoShots());
+                var external = hasExternalRatings();
+                var signature = String(shots) + external;
+                if (signature === lastHints) return;
+                lastHints = signature;
+                hint.hide_shots = shots ? 'managedShots' : '';
+                hint.ratings_enabled = external ? 'managedRatings' : 'scores';
+                bridge.fields.forEach(function (field) {
+                    var key = field.param.name.slice(5);
+                    if (key === 'hide_shots' || key === 'ratings_enabled') {
+                        field.field.description = hint[key] ? tr(hint[key]) : '';
+                    }
+                });
+            };
+            bridge.syncHints();
             options.forEach(function (opt) {
                 var key = opt[0], param = {name:'atvp_' + key, type:opt[2] ? 'select' : 'trigger', 'default':opt[1]};
                 if (key === 'ratings_config' || key === 'menu_config') param.type = 'button';
@@ -273,10 +321,11 @@
                     else if (key === 'ratings_config') bridge.menu(tr);
                     else bridge.apply(key,v);
                 }};
-                if (hint[key]) item.field.description = tr(hint[key]);
+                if (hint[key] || key === 'hide_shots') item.field.description = hint[key] ? tr(hint[key]) : '';
                 try { api.addParam(item); bridge.fields.push(item); } catch (ignore) {}
             });
             bridge.translate = function (event) {
+                bridge.syncHints();
                 if (!event || event.name !== 'language') return;
                 if (bridge.section) {
                     bridge.section.name = tr('horizon');

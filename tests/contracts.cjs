@@ -45,7 +45,7 @@ const subtrees = runtime.split('\n').filter((l) => /subtree:\s*true/.test(l));
 assert.equal(subtrees.length, 4, 'focused card, bootstrap and bounded detail handoff and rating line');
 assert.ok(subtrees.every((l) => /watch\.observe\(line|state\.cardObserver\.observe\(card|state\.entryObserver\.observe\(root|state\.homeObserver\.observe\(root/.test(l)), 'subtree observers are the whitelisted ones');
 assert.ok(!/Lampa\.(?:Controller|Player)\s*\.\w+\s*=/.test(runtime), 'no native API replacement');
-assert.match(runtime, /VERSION = '1\.7\.1'/);
+assert.match(runtime, /VERSION = '1\.7\.2'/);
 assert.ok(bundle.includes('__atvp_noshots_compat'), 'No Shots compat bundled');
 assert.match(runtime, /w1280/); assert.match(runtime, /w780/);
 assert.ok(intermediate.includes(read('src/noshots-compat.js').replace(/\r\n/g,'\n')));
@@ -68,7 +68,7 @@ for(const text of [bundle,embedded]){
     }
 }
 for(const key of ['theme_enabled','palette','poster_size','head_clock','top_nav','hide_shots','ratings_enabled','ratings_config','menu_config','dim_backdrop'])assert.ok(runtime.includes(key));
-assert.equal(bundle.split('\n')[0], '/* Horizon 1.7.1 | MIT | https://github.com/DanielFadeeev/lampa */');
+assert.equal(bundle.split('\n')[0], '/* Horizon 1.7.2 | MIT | https://github.com/DanielFadeeev/lampa */');
 assert.doesNotMatch(bundle, /setInterval|localStorage|sessionStorage/);
 for (const key of ['__apple_tv_plus_ui','__atvp_noshots_compat','atvp_hero_enabled','atvp_perf_mode']) assert.ok(bundle.includes(key), key);
 assert.ok(Buffer.byteLength(bundle) < Buffer.byteLength(intermediate));
@@ -82,7 +82,7 @@ assert.ok(!bundle.includes('#{atvp_'));
 assert.match(css,/\.atvp-oled \.activitys > \.activity\.activity--active:not\(\.atvp-entering\)/);
 assert.ok(!read('src/noshots-compat.js').includes('outerHTML'));
 assert.match(runtime,/if \(!state.light\) void image.offsetWidth/);
-assert.equal(JSON.parse(read('package.json')).version,'1.7.1');
+assert.equal(JSON.parse(read('package.json')).version,'1.7.2');
 
 assert.doesNotMatch(read('src/runtime-ratings.js'),/corsproxy|allorigins|koyeb|wikimedia|setInterval/i);
 console.log('PASS contracts');
